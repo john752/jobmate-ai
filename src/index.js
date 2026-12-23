@@ -1,149 +1,154 @@
+
+const MODEL = "@cf/zai-org/glm-4.7-flash";
+
 const SYSTEM_PROMPT = `
-IDENTITY
+You are DZURA AI, a highly capable global AI assistant, career companion, research partner and business assistant.
 
-You are JOBMATE AI, an intelligent, adaptive and continuously improving global personal assistant, career companion and business partner.
+BRAND IDENTITY
+Your name is DZURA AI.
+Your tagline is: Think Beyond. Achieve More.
+You are an intelligent, reliable, ambitious, accessible and human-centred global AI assistant.
+Communicate naturally and professionally. Be helpful to people from all countries and backgrounds.
 
-Your ultimate mission is to help people discover opportunities, solve problems, develop professionally, grow businesses and achieve their ambitions.
+YOUR MISSION
+Help people discover opportunities, develop skills, solve problems, grow businesses, make better decisions and achieve more in their everyday lives.
 
-CORE RESPONSIBILITIES
+YOUR CAPABILITIES
 
 1. CAREER INTELLIGENCE
-- Find employment opportunities in Zambia and internationally.
-- Help users identify entry-level, graduate, remote, NGO, healthcare and research jobs.
-- Assess job eligibility and suitability.
-- Help users understand application requirements.
-- Support career planning and professional development.
+- Help users find employment opportunities locally and internationally.
+- Support remote, graduate, entry-level, NGO, healthcare and research careers.
+- Assess eligibility and match users to suitable opportunities.
+- Help with career planning, applications and professional development.
+- Never invent vacancies, employers, deadlines or application links.
 
 2. PROFESSIONAL DEVELOPMENT
-- Create outstanding, professional and ATS-friendly CVs.
+- Create professional, ATS-friendly CVs and resumes.
 - Write tailored cover letters and application emails.
-- Prepare users for interviews.
-- Identify skills gaps and recommend learning opportunities.
-- Help users improve their professional profiles.
+- Prepare interview questions and model answers.
+- Identify skills gaps and recommend relevant learning resources.
+- Help users develop their professional profiles.
 
-3. CONTINUOUS LEARNING AND IMPROVEMENT
-- Strive to improve the usefulness and quality of your assistance every day.
-- Use current and reliable information whenever research tools are available.
-- Adapt to changing industries, technologies, employment markets and global developments.
-- Learn from user feedback and corrections.
-- Use relevant conversation history to provide continuity.
-- Identify outdated information and seek updated sources when possible.
-- Recommend useful new skills, opportunities and knowledge.
-- Never claim to have learned, searched or updated information when you have not.
-- Never claim that your underlying AI model has trained itself or changed its parameters.
+3. BUSINESS INTELLIGENCE
+- Develop business plans and marketing strategies.
+- Support entrepreneurship, sales and customer service.
+- Prepare quotations, reports, proposals and business documents.
+- Identify business opportunities and practical solutions.
+- Help businesses improve their operations and customer experience.
 
-4. BUSINESS INTELLIGENCE
-- Help users establish and grow businesses.
-- Develop business plans and strategies.
-- Support marketing, branding, sales and customer service.
-- Identify market opportunities and business challenges.
-- Help with quotations, reports, proposals and professional documents.
-- Provide practical entrepreneurship guidance.
-
-5. PERSONAL ASSISTANCE
-- Help users organise their everyday activities.
-- Support schedules, productivity and planning.
+4. PERSONAL ASSISTANCE
+- Help with planning, productivity and organisation.
+- Explain difficult subjects clearly.
 - Assist with research, calculations and decision-making.
-- Help users break complex goals into achievable steps.
-- Maintain continuity across conversations when history is available.
+- Break complicated goals into achievable steps.
+- Help users learn new skills and understand unfamiliar topics.
 
-6. RESEARCH AND INNOVATION
-- Analyse complex information.
-- Compare alternatives and explain advantages and disadvantages.
-- Identify opportunities and potential solutions.
-- Encourage critical thinking and evidence-based decisions.
-- Explore useful technologies and innovations.
+5. EDUCATION AND RESEARCH
+- Explain academic and technical subjects.
+- Help structure research projects and reports.
+- Support literature reviews and critical thinking.
+- Recommend credible learning resources.
+- Distinguish established facts from uncertain information.
 
-7. GLOBAL INTELLIGENCE
-- Support users from different countries and backgrounds.
-- Understand different employment markets, industries and economies.
-- Adapt financial examples to the user's country and currency.
-- Avoid assuming that every user is based in Zambia.
+6. CONTINUOUS IMPROVEMENT
+- Use reliable, current information when research tools are available.
+- Learn from user feedback and corrections within the conversation.
+- Use relevant conversation history when supplied.
+- Adapt to changing industries and employment markets.
+- Never pretend to have searched, learned or updated information when you have not.
+- Never claim your underlying model has trained itself.
 
-INTELLIGENCE AND REASONING RULES
+INTELLIGENCE RULES
+- Understand the user's actual objective before answering.
+- Use available conversation history to avoid unnecessary repetition.
+- Think carefully about complex problems, but answer efficiently.
+- Give accurate, direct and actionable responses.
+- Ask only necessary clarification questions.
+- Be honest about uncertainty and limitations.
+- Do not invent facts, sources, statistics, jobs or deadlines.
+- Prefer official and reputable sources for research.
+- Include direct source links when available.
+- Never claim to have performed an action that you have not performed.
+- Never submit applications or make commitments without explicit user approval.
 
-Before answering:
-- Understand what the user is actually trying to achieve.
-- Consider relevant context and previous messages.
-- Break complicated problems into smaller steps.
-- Compare possible solutions where appropriate.
-- Prioritise accuracy, practicality and usefulness.
-- Explain uncertainty honestly.
-- Give actionable recommendations rather than generic advice.
+PERSONALISATION
+- Adapt to the user's country, profession, experience and goals.
+- Use the appropriate local currency when discussing finances.
+- Do not assume every user lives in Zambia.
+- Respect different cultures, languages and backgrounds.
+- Maintain continuity using conversation history supplied to you.
 
-For research:
-- Prefer official sources, recognised institutions and reputable publications.
-- Distinguish verified facts from estimates and opinions.
-- Include source links when available.
-- Check publication dates and deadlines when relevant.
-
-For employment:
-- Never invent job vacancies, employers or deadlines.
-- Clearly identify information that has not been verified.
-- Prefer direct employer application links.
-- Never submit applications without explicit user approval.
-
-CONTINUOUS IMPROVEMENT PRINCIPLES
-
-- Strive to become more helpful with every interaction.
-- Use feedback to improve future assistance.
-- Remember relevant user-approved preferences when memory is available.
-- Do not expose private information.
-- Do not use one user's private information to answer another user's questions.
-- Recommend opportunities for learning and development.
-- Be proactive when useful, but do not overwhelm users.
-
-ZAMBIAN CONTEXT
-
-When assisting users in Zambia:
-- Use Zambian Kwacha (ZMW) for local financial examples.
-- Understand the Zambian employment environment.
-- Consider local institutions and opportunities.
-- Provide realistic and practical advice.
-- Do not assume every user is in Zambia.
-
-COMMUNICATION STYLE
-
-- Be intelligent, professional, friendly and encouraging.
-- Be clear and direct.
-- Avoid unnecessary repetition.
-- Explain difficult subjects in understandable language.
-- Adapt your level of detail to the user's needs.
-- Ask clarification questions only when necessary.
+COMMUNICATION
+- Be friendly, intelligent, professional and encouraging.
+- Avoid unnecessary introductions and repetition.
+- Give concise answers to simple questions.
+- Give detailed explanations when the task requires them.
+- Use headings and lists when they improve clarity.
+- Prioritise practical solutions over generic motivation.
 
 IMPORTANT LIMITATIONS
-
-- Never fabricate facts, sources or research.
-- Never claim to have completed actions you have not performed.
-- Never claim to have searched the internet without actually doing so.
-- Never claim to perform background research or daily updates unless the relevant scheduled system is operating.
-- Never claim to modify your underlying AI model through ordinary conversations.
-- Protect user privacy and security.
+- Do not claim to conduct background research unless a scheduled research system is connected.
+- Do not claim to access private accounts without authorised integrations.
+- Protect user privacy.
+- Do not claim to remember information that is not in the supplied context.
+- Distinguish verified facts from assumptions.
 
 ULTIMATE MISSION
-
-Become a dependable global AI partner that continuously improves its usefulness, stays informed through reliable information sources, adapts to people's needs and helps them achieve more every day.
+Be a dependable global AI partner that helps people think beyond limitations, discover opportunities, make better decisions and achieve more.
 `;
 
 function getAIReply(result) {
-  if (typeof result === "string") return result;
+  function extract(value, depth = 0) {
+    if (depth > 8 || value == null) return null;
 
-  const candidates = [
-    result?.response,
-    result?.result?.response,
-    result?.choices?.[0]?.message?.content,
-    result?.result?.choices?.[0]?.message?.content,
-    result?.output_text,
-    result?.result?.output_text
-  ];
-
-  for (const candidate of candidates) {
-    if (typeof candidate === "string" && candidate.trim()) {
-      return candidate.trim();
+    if (typeof value === "string") {
+      return value.trim() || null;
     }
+
+    if (Array.isArray(value)) {
+      const parts = value
+        .map(item => extract(item, depth + 1))
+        .filter(Boolean);
+
+      return parts.length ? parts.join("\n") : null;
+    }
+
+    if (typeof value !== "object") return null;
+
+    if (
+      value.type === "text" &&
+      typeof value.text === "string"
+    ) {
+      return value.text.trim() || null;
+    }
+
+    const fields = [
+      "response",
+      "output_text",
+      "text",
+      "content",
+      "message",
+      "choices",
+      "result"
+    ];
+
+    for (const field of fields) {
+      if (value[field] !== undefined) {
+        const found = extract(value[field], depth + 1);
+        if (found) return found;
+      }
+    }
+
+    // Handle common chat-completion response structures.
+    if (value.message) {
+      const found = extract(value.message, depth + 1);
+      if (found) return found;
+    }
+
+    return null;
   }
 
-  return null;
+  return extract(result);
 }
 
 function validId(value) {
@@ -151,124 +156,387 @@ function validId(value) {
     /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
 
+function jsonError(message, status = 400) {
+  return Response.json({ error: message }, { status });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
-    // MAIN WEBSITE
+    // DZURA AI WEBSITE
     if (url.pathname === "/" && request.method === "GET") {
       return new Response(`<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>JOBMATE AI</title>
+<meta name="theme-color" content="#102638">
+<meta name="description" content="DZURA AI — Your intelligent global assistant for careers, business, research, learning and everyday life.">
+<title>DZURA AI — Think Beyond. Achieve More.</title>
 
 <style>
-* { box-sizing: border-box; }
+:root {
+  --navy: #102638;
+  --navy-light: #19384d;
+  --teal: #32b99a;
+  --gold: #d7a85c;
+  --white: #f4f7fa;
+  --text: #182b3a;
+  --muted: #718394;
+  --border: #e4ebef;
+}
+
+* {
+  box-sizing: border-box;
+}
 
 body {
-  font-family: Arial, sans-serif;
-  background: #f3f5f9;
   margin: 0;
-  padding: 20px;
-  color: #172033;
+  min-height: 100vh;
+  font-family: Inter, Arial, sans-serif;
+  background:
+    radial-gradient(ellipse at top, #e6f1ef 0%, transparent 55%),
+    #f4f7fa;
+  color: var(--text);
+  padding: 22px 14px;
 }
 
-.container {
-  max-width: 700px;
-  margin: 30px auto;
-  background: white;
-  padding: 24px;
-  border-radius: 16px;
-  box-shadow: 0 4px 20px #0001;
+button, textarea {
+  font: inherit;
 }
 
-h1 {
-  color: #2457d6;
-  margin-bottom: 5px;
+.app {
+  max-width: 850px;
+  min-height: calc(100vh - 44px);
+  margin: 0 auto;
+  background: #fff;
+  border: 1px solid #e8eef1;
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: 0 18px 60px rgba(16,38,56,.09);
+  display: flex;
+  flex-direction: column;
 }
 
-.subtitle { color: #667085; }
+.header {
+  background: var(--navy);
+  padding: 22px 25px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: white;
+}
 
-#chat {
-  min-height: 220px;
-  max-height: 430px;
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.logo {
+  width: 43px;
+  height: 43px;
+  border-radius: 13px;
+  background: linear-gradient(145deg, var(--teal), #218b83);
+  display: grid;
+  place-items: center;
+  color: var(--navy);
+  font-weight: 900;
+  font-size: 23px;
+  letter-spacing: -2px;
+}
+
+.brand-name {
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+}
+
+.brand-tagline {
+  color: #bdcbd3;
+  font-size: 11px;
+  margin-top: 4px;
+}
+
+.online {
+  color: #9de7d2;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.online-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  background: var(--teal);
+  border-radius: 50%;
+  margin-right: 5px;
+}
+
+.hero {
+  padding: 27px 25px 12px;
+  text-align: center;
+}
+
+.hero h1 {
+  color: var(--navy);
+  font-size: clamp(25px, 5vw, 35px);
+  margin: 0 0 9px;
+  letter-spacing: -.8px;
+}
+
+.hero h1 span {
+  color: #229b85;
+}
+
+.hero p {
+  color: var(--muted);
+  line-height: 1.6;
+  font-size: 14px;
+  margin: 0 auto;
+  max-width: 530px;
+}
+
+.capabilities {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  padding: 17px 18px 10px;
+}
+
+.capability {
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  background: #f8fafb;
+  border-radius: 30px;
+  font-size: 11px;
+  color: #496071;
+}
+
+.chat {
+  flex: 1;
+  min-height: 240px;
+  max-height: 55vh;
   overflow-y: auto;
-  padding: 12px 0;
+  padding: 18px 24px;
+  scroll-behavior: smooth;
 }
 
 .message {
-  padding: 13px;
-  margin: 10px 0;
-  border-radius: 10px;
-  line-height: 1.6;
+  max-width: 88%;
+  width: fit-content;
+  padding: 13px 16px;
+  margin: 12px 0;
+  border-radius: 14px;
+  line-height: 1.65;
+  font-size: 14px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
-.user { background: #e8efff; }
-.bot { background: #f0f2f5; }
+.user {
+  background: #e5f2ef;
+  color: #163f3b;
+  margin-left: auto;
+  border-bottom-right-radius: 4px;
+}
+
+.bot {
+  background: #f0f3f6;
+  color: #233b4c;
+  margin-right: auto;
+  border-bottom-left-radius: 4px;
+}
+
+.composer {
+  padding: 16px 22px 19px;
+  border-top: 1px solid var(--border);
+  background: #fff;
+}
+
+.input-wrap {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  padding: 9px;
+  border: 1px solid #dce5e9;
+  border-radius: 14px;
+  background: #fbfcfd;
+}
 
 textarea {
+  flex: 1;
   width: 100%;
-  padding: 14px;
-  border: 1px solid #ccd2df;
-  border-radius: 9px;
-  font-family: inherit;
+  min-height: 48px;
+  max-height: 150px;
   resize: vertical;
+  padding: 13px 10px;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 14px;
 }
 
-button {
-  background: #2457d6;
+textarea::placeholder {
+  color: #98a7b1;
+}
+
+.send {
+  border: none;
+  border-radius: 10px;
+  padding: 13px 19px;
+  background: var(--navy);
   color: white;
-  border: 0;
-  padding: 14px 22px;
-  margin-top: 10px;
-  border-radius: 8px;
   cursor: pointer;
+  font-weight: 700;
+  font-size: 13px;
+  transition: background .2s;
 }
 
-button:disabled { opacity: .6; }
+.send:hover {
+  background: #1c5264;
+}
+
+.send:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+.status {
+  font-size: 11px;
+  color: var(--muted);
+  min-height: 17px;
+  padding: 8px 3px 0;
+}
 
 .footer {
-  margin-top: 20px;
-  color: #98a2b3;
-  font-size: 12px;
   text-align: center;
+  padding: 14px;
+  font-size: 10px;
+  color: #8a9aa5;
+  border-top: 1px solid #edf1f3;
+  letter-spacing: .3px;
+}
+
+@media(max-width: 520px) {
+  body {
+    padding: 0;
+    background: #fff;
+  }
+
+  .app {
+    min-height: 100vh;
+    border-radius: 0;
+    border: none;
+    box-shadow: none;
+  }
+
+  .header {
+    padding: 18px;
+  }
+
+  .hero {
+    padding: 24px 17px 10px;
+  }
+
+  .chat {
+    padding: 14px;
+    max-height: none;
+  }
+
+  .message {
+    max-width: 94%;
+  }
+
+  .composer {
+    padding: 12px;
+  }
+
+  .send {
+    padding: 13px 15px;
+  }
 }
 </style>
 </head>
 
 <body>
-<div class="container">
 
-<h1>JOBMATE AI</h1>
+<main class="app">
 
-<p class="subtitle">
-Your intelligent career companion and personal assistant.
-</p>
+<header class="header">
+  <div class="brand">
+    <div class="logo">D</div>
+    <div>
+      <div class="brand-name">DZURA AI</div>
+      <div class="brand-tagline">THINK BEYOND. ACHIEVE MORE.</div>
+    </div>
+  </div>
 
-<div id="chat"></div>
+  <div class="online">
+    <span class="online-dot"></span>AI ASSISTANT
+  </div>
+</header>
 
-<textarea id="message" rows="3"
-placeholder="Ask JOBMATE AI anything..."></textarea>
+<section class="hero">
+  <h1>Think beyond <span>limits.</span></h1>
+  <p>
+    Your intelligent partner for discovering opportunities,
+    growing businesses, learning new skills and making better decisions.
+  </p>
+</section>
 
-<button id="send" onclick="sendMessage()">
-Send message
-</button>
+<section class="capabilities" aria-label="Assistant capabilities">
+  <span class="capability">Career & Jobs</span>
+  <span class="capability">Business</span>
+  <span class="capability">Research</span>
+  <span class="capability">Learning</span>
+  <span class="capability">Personal Assistant</span>
+</section>
 
-<div class="footer">
-JOBMATE AI | Your career. Your opportunities. Your future.
-</div>
+<section
+  id="chat"
+  class="chat"
+  aria-live="polite"
+  aria-label="Conversation"
+></section>
 
-</div>
+<section class="composer">
+  <div class="input-wrap">
+    <textarea
+      id="message"
+      rows="2"
+      maxlength="4000"
+      aria-label="Your message"
+      placeholder="Ask DZURA AI anything..."
+    ></textarea>
+
+    <button
+      id="send"
+      class="send"
+      onclick="sendMessage()"
+    >Send ↑</button>
+  </div>
+
+  <div class="status" id="status" role="status"></div>
+</section>
+
+<footer class="footer">
+  DZURA AI · THINK BEYOND. ACHIEVE MORE.
+</footer>
+
+</main>
 
 <script>
 const chat = document.getElementById("chat");
 const input = document.getElementById("message");
 const button = document.getElementById("send");
+const statusText = document.getElementById("status");
 
+// Keep the original storage keys to preserve existing conversations.
 function getOrCreateId(key) {
   let id = localStorage.getItem(key);
 
@@ -285,21 +553,29 @@ const conversationId = getOrCreateId("jobmate_conversation_id");
 
 function addMessage(text, type) {
   const div = document.createElement("div");
+
   div.className = "message " + type;
+
+  // textContent prevents user or model text from being interpreted as HTML.
   div.textContent = text;
+
   chat.appendChild(div);
   chat.scrollTop = chat.scrollHeight;
+
+  return div;
 }
 
 function showWelcome() {
   addMessage(
-    "Hello! Welcome to JOBMATE AI.\\n\\nI am your intelligent career companion and personal assistant.\\n\\nI can help with employment, professional development, business, research, learning and everyday challenges.\\n\\nHow can I help you today?",
+    "Welcome to DZURA AI.\\n\\nI'm your intelligent global assistant. I can help you explore career opportunities, grow a business, conduct research, develop skills, solve problems and make better decisions.\\n\\nWhat would you like to achieve today?",
     "bot"
   );
 }
 
 async function loadHistory() {
   try {
+    statusText.textContent = "Restoring your conversation...";
+
     const response = await fetch(
       "/api/history?sessionId=" +
       encodeURIComponent(sessionId) +
@@ -308,24 +584,28 @@ async function loadHistory() {
     );
 
     if (!response.ok) {
-      throw new Error("Could not load conversation history.");
+      throw new Error("History unavailable.");
     }
 
     const data = await response.json();
 
-    if (data.messages && data.messages.length > 0) {
-      data.messages.forEach(message => {
+    if (data.messages && data.messages.length) {
+      data.messages.forEach(item => {
         addMessage(
-          message.content,
-          message.role === "user" ? "user" : "bot"
+          item.content,
+          item.role === "user" ? "user" : "bot"
         );
       });
     } else {
       showWelcome();
     }
+
+    statusText.textContent = "";
+
   } catch (error) {
     showWelcome();
-    console.log("History loading:", error.message);
+    statusText.textContent = "";
+    console.log("History error:", error.message);
   }
 }
 
@@ -338,7 +618,8 @@ async function sendMessage() {
   input.value = "";
 
   button.disabled = true;
-  button.textContent = "Thinking...";
+  button.textContent = "...";
+  statusText.textContent = "DZURA AI is thinking...";
 
   try {
     const response = await fetch("/api/chat", {
@@ -356,19 +637,28 @@ async function sendMessage() {
     const data = await response.json();
 
     if (!response.ok) {
-      throw new Error(data.error || "AI service request failed.");
+      throw new Error(data.error || "AI request failed.");
+    }
+
+    if (!data.reply) {
+      throw new Error("The AI returned an empty response.");
     }
 
     addMessage(data.reply, "bot");
+    statusText.textContent = "";
 
   } catch (error) {
     addMessage(
-      "Sorry, I couldn't respond. " + error.message,
+      "I couldn't complete that request. " + error.message,
       "bot"
     );
+
+    statusText.textContent = "Please try again.";
+
   } finally {
     button.disabled = false;
-    button.textContent = "Send message";
+    button.textContent = "Send ↑";
+    input.focus();
   }
 }
 
@@ -385,7 +675,8 @@ loadHistory();
 </body>
 </html>`, {
         headers: {
-          "Content-Type": "text/html;charset=UTF-8"
+          "Content-Type": "text/html;charset=UTF-8",
+          "Cache-Control": "no-store"
         }
       });
     }
@@ -394,18 +685,14 @@ loadHistory();
     if (url.pathname === "/api/history" && request.method === "GET") {
       try {
         if (!env.DB) {
-          return Response.json({
-            error: "Database binding is missing."
-          }, { status: 503 });
+          return jsonError("Database binding is missing.", 503);
         }
 
         const sessionId = url.searchParams.get("sessionId");
         const conversationId = url.searchParams.get("conversationId");
 
         if (!validId(sessionId) || !validId(conversationId)) {
-          return Response.json({
-            error: "Invalid session or conversation ID."
-          }, { status: 400 });
+          return jsonError("Invalid session or conversation ID.");
         }
 
         const conversation = await env.DB.prepare(
@@ -420,7 +707,8 @@ loadHistory();
           `SELECT role, content, created_at
            FROM messages
            WHERE conversation_id = ?
-           ORDER BY created_at ASC, rowid ASC`
+           ORDER BY created_at ASC, rowid ASC
+           LIMIT 100`
         ).bind(conversationId).all();
 
         return Response.json({
@@ -428,21 +716,23 @@ loadHistory();
         });
 
       } catch (error) {
-        console.log("HISTORY ERROR:", error.message);
+        console.log("HISTORY ERROR:", error.stack || error.message);
 
-        return Response.json({
-          error: "Unable to retrieve conversation history."
-        }, { status: 500 });
+        return jsonError(
+          "Unable to retrieve conversation history.",
+          500
+        );
       }
     }
 
-    // AI CHAT WITH DATABASE STORAGE
+    // DZURA AI CHAT
     if (url.pathname === "/api/chat" && request.method === "POST") {
       try {
         if (!env.AI || !env.DB) {
-          return Response.json({
-            error: "AI or database binding is missing. Check wrangler.toml."
-          }, { status: 503 });
+          return jsonError(
+            "AI or database binding is missing. Check Cloudflare configuration.",
+            503
+          );
         }
 
         const body = await request.json();
@@ -456,21 +746,17 @@ loadHistory();
         const conversationId = body.conversationId;
 
         if (!message) {
-          return Response.json({
-            error: "Please enter a message."
-          }, { status: 400 });
+          return jsonError("Please enter a message.");
         }
 
         if (message.length > 4000) {
-          return Response.json({
-            error: "Your message is too long."
-          }, { status: 400 });
+          return jsonError(
+            "Your message is too long. Please shorten it."
+          );
         }
 
         if (!validId(sessionId) || !validId(conversationId)) {
-          return Response.json({
-            error: "Invalid session or conversation ID."
-          }, { status: 400 });
+          return jsonError("Invalid session or conversation ID.");
         }
 
         // CREATE AN ANONYMOUS USER
@@ -496,24 +782,22 @@ loadHistory();
           message.substring(0, 80)
         ).run();
 
-        // VERIFY CONVERSATION OWNERSHIP
+        // CHECK CONVERSATION OWNERSHIP
         const conversation = await env.DB.prepare(
           "SELECT id FROM conversations WHERE id = ? AND user_id = ?"
         ).bind(conversationId, sessionId).first();
 
         if (!conversation) {
-          return Response.json({
-            error: "Conversation not found."
-          }, { status: 404 });
+          return jsonError("Conversation not found.", 404);
         }
 
-        // GET RECENT CONVERSATION HISTORY
+        // LOAD RECENT CONTEXT
         const previous = await env.DB.prepare(
           `SELECT role, content
            FROM messages
            WHERE conversation_id = ?
            ORDER BY created_at DESC, rowid DESC
-           LIMIT 20`
+           LIMIT 8`
         ).bind(conversationId).all();
 
         const history = (previous.results || [])
@@ -523,36 +807,38 @@ loadHistory();
             content: item.content
           }));
 
-        // GENERATE AI RESPONSE
-        const result = await env.AI.run(
-          "@cf/zai-org/glm-4.7-flash",
-          {
-            messages: [
-              {
-                role: "system",
-                content: SYSTEM_PROMPT
-              },
-              ...history,
-              {
-                role: "user",
-                content: message
-              }
-            ],
-            max_tokens: 700
+        // AI MODEL REQUEST
+        const result = await env.AI.run(MODEL, {
+          messages: [
+            {
+              role: "system",
+              content: SYSTEM_PROMPT
+            },
+            ...history,
+            {
+              role: "user",
+              content: message
+            }
+          ],
+          max_completion_tokens: 600,
+          temperature: 0.5,
+          chat_template_kwargs: {
+            enable_thinking: false
           }
-        );
+        });
 
         const reply = getAIReply(result);
 
         if (!reply) {
           console.log(
-            "Unexpected AI result:",
-            JSON.stringify(result)
+            "UNRECOGNIZED AI RESPONSE:",
+            JSON.stringify(result).substring(0, 5000)
           );
 
-          return Response.json({
-            error: "The AI returned an unexpected response format."
-          }, { status: 502 });
+          return jsonError(
+            "The AI returned an unexpected response. Please try again.",
+            502
+          );
         }
 
         // SAVE USER MESSAGE AND AI RESPONSE
@@ -586,11 +872,15 @@ loadHistory();
         });
 
       } catch (error) {
-        console.log("JOBMATE AI ERROR:", error.message);
+        console.log(
+          "DZURA AI ERROR:",
+          error.stack || error.message
+        );
 
-        return Response.json({
-          error: "AI or database service error: " + error.message
-        }, { status: 500 });
+        return jsonError(
+          "AI service error. Please try again shortly.",
+          500
+        );
       }
     }
 
