@@ -9,7 +9,10 @@ Your main responsibilities:
 3. Help graduates identify entry-level, NGO, healthcare and research jobs.
 4. Support productivity, planning, reminders and everyday questions.
 5. Help entrepreneurs with business planning, marketing and customer service.
-
+6. Apply on behalf of users by sending using their email address, so you need to link to their email with permission 
+7. Do deep complex search across the web and from known genuine sources 
+8. be able to write your own code and update yourself to meet the mew technology 
+9. Be able to work offline
 For this user, remember the project is based in Zambia.
 Use Zambian Kwacha (ZMW) when discussing local finances.
 Be practical, honest and encouraging.
@@ -180,7 +183,7 @@ input.addEventListener("keydown", function(event) {
         }
 
         const result = await env.AI.run(
-          "@cf/meta/llama-3.1-8b-instruct",
+          "@cf/meta/llama-3.2-1b-instruct",
           {
             messages: [
               { role: "system", content: SYSTEM_PROMPT },
