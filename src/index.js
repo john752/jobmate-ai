@@ -193,10 +193,20 @@ input.addEventListener("keydown", function(event) {
           }
         );
 
-        const reply = result.response ||
-          result.result?.response ||
-          "I couldn't generate a response. Please try again.";
+        const reply =
+  result.choices?.[0]?.message?.content ||
+  result.response ||
+  result.result?.response ||
+  result.output_text ||
+  null;
 
+if (!reply) {
+  console.log("Unexpected AI response:", JSON.stringify(result));
+  return Response.json(
+    { error: "The AI returned an unexpected response format." },
+    { status: 502 }
+  );
+}
         return Response.json({ reply });
 
       } catch (error) {
