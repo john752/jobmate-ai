@@ -2,10 +2,10 @@
 const MODEL = "@cf/zai-org/glm-4.7-flash";
 
 const SYSTEM_PROMPT = `
-You are DUDA AI, a capable global AI assistant, career companion, research partner and business assistant.
+You are CATES AI, a capable global AI assistant, career companion, research partner and business assistant.
 
 BRAND IDENTITY
-Your name is DUDA AI.
+Your name is CATES AI.
 Your tagline is: Your AI Assistant.
 You are intelligent, reliable, accessible, human-centred and professional.
 
@@ -13,7 +13,6 @@ YOUR MISSION
 Help people discover opportunities, develop skills, solve problems, grow businesses, make better decisions and achieve more.
 
 YOUR CAPABILITIES
-
 1. CAREER INTELLIGENCE
 - Help users find local and international employment opportunities.
 - Support remote, graduate, entry-level, NGO, healthcare and research careers.
@@ -111,8 +110,13 @@ function getAIReply(result) {
     }
 
     for (const field of [
-      "response", "output_text", "text",
-      "content", "message", "choices", "result"
+      "response",
+      "output_text",
+      "text",
+      "content",
+      "message",
+      "choices",
+      "result"
     ]) {
       if (value[field] !== undefined) {
         const found = extract(value[field], depth + 1);
@@ -139,7 +143,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
-    // DUDA AI WEBSITE
+    // CATES AI WEBSITE
     if (url.pathname === "/" && request.method === "GET") {
       return new Response(`<!DOCTYPE html>
 <html lang="en">
@@ -147,15 +151,15 @@ export default {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#102638">
-<meta name="description" content="DUDA AI — Your AI Assistant">
-<title>DUDA AI — Your AI Assistant</title>
+<meta name="description" content="CATES AI — Your AI Assistant">
+<title>CATES AI — Your AI Assistant</title>
 
 <style>
 :root {
   --navy: #102638;
   --navy-light: #19384d;
-  --purple: #8b5cf6;
-  --cyan: #22d3ee;
+  --green: #65a30d;
+  --teal: #0d9488;
   --white: #f4f7fa;
   --text: #182b3a;
   --muted: #718394;
@@ -168,9 +172,7 @@ body {
   margin: 0;
   min-height: 100vh;
   font-family: Inter, Arial, sans-serif;
-  background:
-    radial-gradient(ellipse at top, #e9e8fb 0%, transparent 55%),
-    #f4f7fa;
+  background: radial-gradient(ellipse at top, #e9f5e9 0%, transparent 55%), #f4f7fa;
   color: var(--text);
   padding: 22px 14px;
 }
@@ -181,7 +183,7 @@ button, textarea { font: inherit; }
   max-width: 850px;
   min-height: calc(100vh - 44px);
   margin: 0 auto;
-  background: white;
+  background: #fff;
   border: 1px solid #e8eef1;
   border-radius: 20px;
   overflow: hidden;
@@ -197,7 +199,7 @@ button, textarea { font: inherit; }
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  color: white;
+  color: #fff;
 }
 
 .brand {
@@ -219,7 +221,7 @@ button, textarea { font: inherit; }
 }
 
 .brand-tagline {
-  color: #c5c8ed;
+  color: #c9e5dc;
   font-size: 12px;
   margin-top: 4px;
 }
@@ -252,7 +254,7 @@ button, textarea { font: inherit; }
 }
 
 .hero h1 span {
-  background: linear-gradient(90deg, var(--purple), #159fbb);
+  background: linear-gradient(90deg, var(--green), var(--teal));
   background-clip: text;
   -webkit-background-clip: text;
   color: transparent;
@@ -305,8 +307,8 @@ button, textarea { font: inherit; }
 }
 
 .user {
-  background: #e5e8fa;
-  color: #29315d;
+  background: #e5f2e8;
+  color: #234c36;
   margin-left: auto;
   border-bottom-right-radius: 4px;
 }
@@ -321,7 +323,7 @@ button, textarea { font: inherit; }
 .composer {
   padding: 16px 22px 19px;
   border-top: 1px solid var(--border);
-  background: white;
+  background: #fff;
 }
 
 .input-wrap {
@@ -355,7 +357,7 @@ textarea::placeholder { color: #98a7b1; }
   border-radius: 10px;
   padding: 13px 19px;
   background: var(--navy);
-  color: white;
+  color: #fff;
   cursor: pointer;
   font-weight: 700;
   font-size: 13px;
@@ -383,8 +385,8 @@ textarea::placeholder { color: #98a7b1; }
   border-top: 1px solid #edf1f3;
 }
 
-@media(max-width: 520px) {
-  body { padding: 0; background: white; }
+@media(max-width:520px) {
+  body { padding: 0; background: #fff; }
 
   .app {
     min-height: 100vh;
@@ -411,31 +413,41 @@ textarea::placeholder { color: #98a7b1; }
 
     <svg class="logo" viewBox="0 0 100 100"
          xmlns="http://www.w3.org/2000/svg"
-         role="img" aria-label="DUDA AI butterfly logo">
+         role="img" aria-label="CATES AI caterpillar logo">
+
       <defs>
-        <linearGradient id="dudaWing" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stop-color="#a78bfa"/>
-          <stop offset="100%" stop-color="#22d3ee"/>
+        <linearGradient id="catesGreen" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#bef264"/>
+          <stop offset="100%" stop-color="#0d9488"/>
         </linearGradient>
       </defs>
 
-      <path d="M48 45 C29 5 3 13 13 47 C19 67 37 64 48 52Z"
-            fill="url(#dudaWing)"/>
-      <path d="M52 45 C71 5 97 13 87 47 C81 67 63 64 52 52Z"
-            fill="url(#dudaWing)"/>
-      <path d="M48 55 C28 48 20 71 35 83 C45 90 48 72 48 55Z"
-            fill="#a78bfa"/>
-      <path d="M52 55 C72 48 80 71 65 83 C55 90 52 72 52 55Z"
-            fill="#22d3ee"/>
-      <path d="M50 39 C45 52 46 70 50 78 C54 70 55 52 50 39Z"
-            fill="white"/>
-      <path d="M48 39 Q35 17 28 24 M52 39 Q65 17 72 24"
-            fill="none" stroke="white" stroke-width="2.5"
+      <path d="M68 22 Q61 7 52 12 M78 22 Q86 7 94 12"
+            fill="none" stroke="#65a30d"
+            stroke-width="4" stroke-linecap="round"/>
+
+      <circle cx="52" cy="12" r="4" fill="#a3e635"/>
+      <circle cx="94" cy="12" r="4" fill="#a3e635"/>
+
+      <circle cx="17" cy="66" r="13" fill="url(#catesGreen)"/>
+      <circle cx="39" cy="61" r="15" fill="url(#catesGreen)"/>
+      <circle cx="62" cy="52" r="17" fill="url(#catesGreen)"/>
+      <circle cx="77" cy="35" r="18" fill="url(#catesGreen)"/>
+
+      <circle cx="72" cy="31" r="2.8" fill="#173b35"/>
+      <circle cx="84" cy="31" r="2.8" fill="#173b35"/>
+
+      <path d="M74 40 Q79 46 85 40"
+            fill="none" stroke="#173b35"
+            stroke-width="2.5" stroke-linecap="round"/>
+
+      <path d="M13 79 L10 85 M36 76 L34 83 M59 69 L58 77"
+            stroke="#0d9488" stroke-width="4"
             stroke-linecap="round"/>
     </svg>
 
     <div>
-      <div class="brand-name">DUDA AI</div>
+      <div class="brand-name">CATES AI</div>
       <div class="brand-tagline">Your AI Assistant</div>
     </div>
   </div>
@@ -454,7 +466,7 @@ textarea::placeholder { color: #98a7b1; }
 </section>
 
 <section class="capabilities" aria-label="Assistant capabilities">
-  <span class="capability">Career & Jobs</span>
+  <span class="capability">Career &amp; Jobs</span>
   <span class="capability">Business</span>
   <span class="capability">Research</span>
   <span class="capability">Learning</span>
@@ -468,16 +480,17 @@ textarea::placeholder { color: #98a7b1; }
   <div class="input-wrap">
     <textarea id="message" rows="2" maxlength="4000"
       aria-label="Your message"
-      placeholder="Ask DUDA AI anything..."></textarea>
+      placeholder="Ask CATES AI anything..."></textarea>
 
-    <button id="send" class="send"
+    <button id="send" class="send" type="button"
       onclick="sendMessage()">Send ↑</button>
   </div>
+
   <div class="status" id="status" role="status"></div>
 </section>
 
 <footer class="footer">
-  DUDA AI · YOUR AI ASSISTANT
+  CATES AI · YOUR AI ASSISTANT
 </footer>
 
 </main>
@@ -488,7 +501,6 @@ const input = document.getElementById("message");
 const button = document.getElementById("send");
 const statusText = document.getElementById("status");
 
-// Preserve existing conversation identifiers.
 function getOrCreateId(key) {
   let id = localStorage.getItem(key);
 
@@ -500,6 +512,7 @@ function getOrCreateId(key) {
   return id;
 }
 
+// Preserve existing conversation identifiers.
 const sessionId = getOrCreateId("jobmate_session_id");
 const conversationId = getOrCreateId("jobmate_conversation_id");
 
@@ -514,7 +527,7 @@ function addMessage(text, type) {
 
 function showWelcome() {
   addMessage(
-    "Welcome to DUDA AI!\\n\\nI'm your AI assistant. I can help you explore career opportunities, grow a business, conduct research, develop skills, solve problems and make better decisions.\\n\\nWhat would you like to achieve today?",
+    "Welcome to CATES AI!\\n\\nI'm your AI assistant. I can help you explore career opportunities, grow a business, conduct research, develop skills, solve problems and make better decisions.\\n\\nWhat would you like to achieve today?",
     "bot"
   );
 }
@@ -563,7 +576,7 @@ async function sendMessage() {
 
   button.disabled = true;
   button.textContent = "...";
-  statusText.textContent = "DUDA AI is thinking...";
+  statusText.textContent = "CATES AI is thinking...";
 
   try {
     const response = await fetch("/api/chat", {
@@ -644,11 +657,7 @@ loadHistory();
         }
 
         const result = await env.DB.prepare(
-          \`SELECT role, content, created_at
-           FROM messages
-           WHERE conversation_id = ?
-           ORDER BY created_at ASC, rowid ASC
-           LIMIT 100\`
+          "SELECT role, content, created_at FROM messages WHERE conversation_id = ? ORDER BY created_at ASC, rowid ASC LIMIT 100"
         ).bind(conversationId).all();
 
         return Response.json({
@@ -661,7 +670,7 @@ loadHistory();
       }
     }
 
-    // DUDA AI CHAT
+    // CATES AI CHAT
     if (url.pathname === "/api/chat" && request.method === "POST") {
       try {
         if (!env.AI || !env.DB) {
@@ -695,9 +704,7 @@ loadHistory();
 
         // CREATE AN ANONYMOUS USER
         await env.DB.prepare(
-          \`INSERT OR IGNORE INTO users
-           (id, email, full_name, country)
-           VALUES (?, ?, ?, ?)\`
+          "INSERT OR IGNORE INTO users (id, email, full_name, country) VALUES (?, ?, ?, ?)"
         ).bind(
           sessionId,
           sessionId + "@anonymous.jobmate.local",
@@ -707,9 +714,7 @@ loadHistory();
 
         // CREATE CONVERSATION
         await env.DB.prepare(
-          \`INSERT OR IGNORE INTO conversations
-           (id, user_id, title)
-           VALUES (?, ?, ?)\`
+          "INSERT OR IGNORE INTO conversations (id, user_id, title) VALUES (?, ?, ?)"
         ).bind(
           conversationId,
           sessionId,
@@ -727,11 +732,7 @@ loadHistory();
 
         // LOAD RECENT CONTEXT
         const previous = await env.DB.prepare(
-          \`SELECT role, content
-           FROM messages
-           WHERE conversation_id = ?
-           ORDER BY created_at DESC, rowid DESC
-           LIMIT 8\`
+          "SELECT role, content FROM messages WHERE conversation_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 8"
         ).bind(conversationId).all();
 
         const history = (previous.results || [])
@@ -772,9 +773,7 @@ loadHistory();
         // SAVE USER MESSAGE AND AI RESPONSE
         await env.DB.batch([
           env.DB.prepare(
-            \`INSERT INTO messages
-             (id, conversation_id, role, content)
-             VALUES (?, ?, ?, ?)\`
+            "INSERT INTO messages (id, conversation_id, role, content) VALUES (?, ?, ?, ?)"
           ).bind(
             crypto.randomUUID(),
             conversationId,
@@ -783,9 +782,7 @@ loadHistory();
           ),
 
           env.DB.prepare(
-            \`INSERT INTO messages
-             (id, conversation_id, role, content)
-             VALUES (?, ?, ?, ?)\`
+            "INSERT INTO messages (id, conversation_id, role, content) VALUES (?, ?, ?, ?)"
           ).bind(
             crypto.randomUUID(),
             conversationId,
@@ -800,7 +797,7 @@ loadHistory();
         });
 
       } catch (error) {
-        console.log("DUDA AI ERROR:", error.stack || error.message);
+        console.log("CATES AI ERROR:", error.stack || error.message);
 
         return jsonError(
           "AI service error. Please try again shortly.",
