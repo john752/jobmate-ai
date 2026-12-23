@@ -4,3 +4,8 @@ compatibility_date = "2026-12-23"
 
 [ai]
 binding = "AI"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "jobmate-database"
+database_id = "ac459315-e3b1-4b9a-bc15-1814d46dc032"
