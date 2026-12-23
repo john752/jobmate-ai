@@ -183,7 +183,7 @@ input.addEventListener("keydown", function(event) {
         }
 
         const result = await env.AI.run(
-          "@cf/meta/llama-3.2-1b-instruct",
+          "@cf/zai-org/glm-4.7-flash",
           {
             messages: [
               { role: "system", content: SYSTEM_PROMPT },
