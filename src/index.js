@@ -222,7 +222,43 @@ const HTML = String.raw`<!DOCTYPE html>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#102638">
-<meta name="description" content="CATES AI — Your AI Assistant">
+<meta name="description" content="Meet CATES AI, your intelligent AI assistant for career opportunities, business development, research, education, productivity and everyday problem-solving.">
+<meta name="keywords" content="CATES AI, AI assistant, artificial intelligence, career assistant, job search assistant, business assistant, research assistant, productivity AI">
+<meta name="author" content="John Phiri">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="googlebot" content="index, follow">
+
+<link rel="canonical" href="https://jobmate-ai.johnphiri677.workers.dev/">
+
+<meta property="og:type" content="website">
+<meta property="og:title" content="CATES AI — Your AI Assistant">
+<meta property="og:description" content="Your intelligent partner for careers, business, research, learning and everyday problem-solving.">
+<meta property="og:url" content="https://jobmate-ai.johnphiri677.workers.dev/">
+<meta property="og:site_name" content="CATES AI">
+<meta property="og:image" content="https://jobmate-ai.johnphiri677.workers.dev/icon.svg">
+
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="CATES AI — Your AI Assistant">
+<meta name="twitter:description" content="Discover opportunities, grow your business, learn and achieve more with CATES AI.">
+
+<!-- Google Search Console verification will be added here. -->
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "CATES AI",
+  "alternateName": "CATES AI - Your AI Assistant",
+  "url": "https://jobmate-ai.johnphiri677.workers.dev/",
+  "description": "An AI assistant for career development, business, education, research and productivity.",
+  "applicationCategory": "ProductivityApplication",
+  "operatingSystem": "Web",
+  "creator": {
+    "@type": "Person",
+    "name": "John Phiri"
+  }
+}
+</script>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="/icon.svg">
 <meta name="mobile-web-app-capable" content="yes">
