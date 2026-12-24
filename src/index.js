@@ -4,6 +4,8 @@ const IMAGE_MODEL = "@cf/black-forest-labs/flux-1-schnell";
 const TRANSCRIPTION_MODEL = "@cf/openai/whisper-large-v3-turbo";
 const SPEECH_MODEL = "@cf/deepgram/aura-1";
 
+const SITE_URL = "https://jobmate-ai.johnphiri677.workers.dev";
+
 const SYSTEM_PROMPT = `
 You are CATES AI, a capable global AI assistant, career companion, research partner and business assistant.
 
@@ -121,7 +123,7 @@ const CATES_MANIFEST = {
 };
 
 const CATES_SERVICE_WORKER = `
-const CACHE_NAME = "cates-ai-shell-v6";
+const CACHE_NAME = "cates-ai-shell-v7";
 
 self.addEventListener("install", event => {
   event.waitUntil((async () => {
@@ -211,6 +213,25 @@ self.addEventListener("fetch", event => {
 `;
 
 // ==================================================
+// SEO: ROBOTS.TXT AND SITEMAP
+// ==================================================
+
+const ROBOTS_TXT = `User-agent: *
+Allow: /
+
+Sitemap: ${SITE_URL}/sitemap.xml
+`;
+
+const SITEMAP_XML = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>${SITE_URL}/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+  </url>
+</urlset>`;
+
+// ==================================================
 // CATES AI WEBSITE
 // IMPORTANT: String.raw PRESERVES ESCAPES IN THE
 // EMBEDDED BROWSER JAVASCRIPT.
@@ -222,6 +243,7 @@ const HTML = String.raw`<!DOCTYPE html>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#102638">
+
 <meta name="description" content="Meet CATES AI, your intelligent AI assistant for career opportunities, business development, research, education, productivity and everyday problem-solving.">
 <meta name="keywords" content="CATES AI, AI assistant, artificial intelligence, career assistant, job search assistant, business assistant, research assistant, productivity AI">
 <meta name="author" content="John Phiri">
@@ -239,9 +261,7 @@ const HTML = String.raw`<!DOCTYPE html>
 
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="CATES AI — Your AI Assistant">
-<meta name="twitter:description" content="Discover opportunities, grow your business, learn and achieve more with CATES AI.">
-
-<!-- Google Search Console verification will be added here. -->
+<meta name="twitter:description" content="Discover opportunities, grow your business, learn and achieve more.">
 
 <script type="application/ld+json">
 {
@@ -259,13 +279,22 @@ const HTML = String.raw`<!DOCTYPE html>
   }
 }
 </script>
+
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="/icon.svg">
+
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="CATES AI">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
 <title>CATES AI — Your AI Assistant</title>
+
+<link
+  rel="stylesheet"
+  href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+  crossorigin=""
+>
 
 <style>
 :root {
@@ -276,7 +305,9 @@ const HTML = String.raw`<!DOCTYPE html>
   --muted:#718394;
   --border:#e4ebef
 }
+
 * { box-sizing:border-box }
+
 body {
   margin:0;
   min-height:100vh;
@@ -285,8 +316,10 @@ body {
   color:var(--text);
   padding:22px 14px
 }
-button,textarea { font:inherit }
+
+button,textarea,input { font:inherit }
 button { cursor:pointer }
+
 .app {
   max-width:900px;
   min-height:calc(100vh - 44px);
@@ -299,6 +332,7 @@ button { cursor:pointer }
   display:flex;
   flex-direction:column
 }
+
 .header {
   background:var(--navy);
   padding:22px 25px;
@@ -308,11 +342,13 @@ button { cursor:pointer }
   gap:12px;
   color:white
 }
+
 .brand { display:flex;align-items:center;gap:12px }
 .logo { width:48px;height:48px;flex-shrink:0 }
 .brand-name { font-size:22px;font-weight:800;letter-spacing:1px }
 .brand-tagline { color:#c9e5dc;font-size:12px;margin-top:4px }
 .online { color:#9de7d2;font-size:11px }
+
 .online-dot {
   display:inline-block;
   width:7px;height:7px;
@@ -320,6 +356,7 @@ button { cursor:pointer }
   border-radius:50%;
   margin-right:5px
 }
+
 .new-chat {
   border:1px solid #6b8796;
   background:transparent;
@@ -328,18 +365,22 @@ button { cursor:pointer }
   padding:8px 11px;
   font-size:12px
 }
+
 .hero { padding:27px 25px 12px;text-align:center }
+
 .hero h1 {
   color:var(--navy);
   font-size:clamp(25px,5vw,35px);
   margin:0 0 9px
 }
+
 .hero h1 span {
   background:linear-gradient(90deg,var(--green),var(--teal));
   background-clip:text;
   -webkit-background-clip:text;
   color:transparent
 }
+
 .hero p {
   color:var(--muted);
   line-height:1.6;
@@ -347,6 +388,7 @@ button { cursor:pointer }
   max-width:530px;
   margin:auto
 }
+
 .capabilities {
   display:flex;
   flex-wrap:wrap;
@@ -354,6 +396,7 @@ button { cursor:pointer }
   gap:8px;
   padding:17px 18px 10px
 }
+
 .capability {
   padding:8px 12px;
   border:1px solid var(--border);
@@ -362,6 +405,7 @@ button { cursor:pointer }
   font-size:11px;
   color:#496071
 }
+
 .chat {
   flex:1;
   min-height:240px;
@@ -370,6 +414,7 @@ button { cursor:pointer }
   padding:18px 24px;
   scroll-behavior:smooth
 }
+
 .message {
   max-width:88%;
   width:fit-content;
@@ -381,19 +426,23 @@ button { cursor:pointer }
   white-space:pre-wrap;
   overflow-wrap:anywhere
 }
+
 .user {
   background:#e5f2e8;
   color:#234c36;
   margin-left:auto;
   border-bottom-right-radius:4px
 }
+
 .bot {
   background:#f0f3f6;
   color:#233b4c;
   margin-right:auto;
   border-bottom-left-radius:4px
 }
+
 .message-tools { display:flex;gap:7px;margin-top:9px }
+
 .small-button {
   border:1px solid #dce5e9;
   border-radius:8px;
@@ -402,11 +451,13 @@ button { cursor:pointer }
   background:white;
   font-size:11px
 }
+
 .composer {
   padding:16px 22px 19px;
   border-top:1px solid var(--border);
   background:white
 }
+
 .input-wrap {
   display:flex;
   align-items:flex-end;
@@ -416,6 +467,7 @@ button { cursor:pointer }
   border-radius:14px;
   background:#fbfcfd
 }
+
 textarea {
   flex:1;
   width:100%;
@@ -429,7 +481,9 @@ textarea {
   color:var(--text);
   font-size:14px
 }
+
 textarea::placeholder { color:#98a7b1 }
+
 .send {
   border:none;
   border-radius:10px;
@@ -439,11 +493,14 @@ textarea::placeholder { color:#98a7b1 }
   font-weight:700;
   font-size:13px
 }
-.send:disabled,.tool-button:disabled,.new-chat:disabled {
+
+.send:disabled,.tool-button:disabled,.new-chat:disabled,.route-button:disabled {
   opacity:.5;
   cursor:not-allowed
 }
+
 .tools { display:flex;flex-wrap:wrap;gap:8px;margin-top:11px }
+
 .tool-button {
   border:1px solid var(--border);
   border-radius:9px;
@@ -452,12 +509,14 @@ textarea::placeholder { color:#98a7b1 }
   background:#f8fafb;
   font-size:12px
 }
+
 .status {
   font-size:11px;
   color:var(--muted);
   min-height:17px;
   padding:8px 3px 0
 }
+
 .image-result {
   max-width:100%;
   width:min(500px,100%);
@@ -465,6 +524,7 @@ textarea::placeholder { color:#98a7b1 }
   border-radius:12px;
   margin-top:10px
 }
+
 .search-result {
   border:1px solid var(--border);
   border-radius:10px;
@@ -472,17 +532,98 @@ textarea::placeholder { color:#98a7b1 }
   margin:8px 0;
   background:white
 }
+
 .search-result a {
   color:#087e70;
   font-weight:700;
   text-decoration:none
 }
+
 .search-result p {
   margin:6px 0 0;
   font-size:12px;
   line-height:1.5;
   color:#627483
 }
+
+/* CATES AI INTERACTIVE MAP */
+
+.map-section {
+  padding:17px 22px 22px;
+  border-top:1px solid var(--border);
+  background:#fff
+}
+
+.map-heading {
+  color:var(--navy);
+  font-size:19px;
+  font-weight:800;
+  margin-bottom:6px
+}
+
+.map-description {
+  color:var(--muted);
+  font-size:12px;
+  line-height:1.5;
+  margin-bottom:13px
+}
+
+.route-inputs {
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:9px;
+  margin-bottom:10px
+}
+
+.route-inputs input {
+  min-width:0;
+  width:100%;
+  padding:12px;
+  border:1px solid var(--border);
+  border-radius:9px;
+  outline:none;
+  font-size:13px
+}
+
+.route-inputs input:focus { border-color:var(--teal) }
+
+.route-actions {
+  display:flex;
+  gap:8px;
+  flex-wrap:wrap;
+  margin-bottom:10px
+}
+
+.route-button {
+  background:var(--navy);
+  color:white;
+  border:none;
+  border-radius:9px;
+  padding:11px 15px;
+  font-size:12px;
+  font-weight:700
+}
+
+.route-clear {
+  background:#edf2f5;
+  color:var(--text)
+}
+
+#catesMap {
+  width:100%;
+  height:350px;
+  border-radius:12px;
+  border:1px solid var(--border);
+  z-index:1
+}
+
+.route-status {
+  color:var(--muted);
+  font-size:12px;
+  line-height:1.6;
+  padding-top:10px
+}
+
 .footer {
   text-align:center;
   padding:14px;
@@ -491,16 +632,28 @@ textarea::placeholder { color:#98a7b1 }
   border-top:1px solid #edf1f3;
   line-height:1.7
 }
+
 .footer strong { color:#536b78 }
+
 @media(max-width:520px) {
   body { padding:0;background:white }
-  .app { min-height:100vh;border-radius:0;border:none;box-shadow:none }
+
+  .app {
+    min-height:100vh;
+    border-radius:0;
+    border:none;
+    box-shadow:none
+  }
+
   .header { padding:18px }
   .hero { padding:24px 17px 10px }
   .chat { padding:14px;max-height:none }
   .message { max-width:94% }
   .composer { padding:12px }
   .send { padding:13px 15px }
+  .map-section { padding:15px 12px }
+  .route-inputs { grid-template-columns:1fr }
+  #catesMap { height:300px }
 }
 </style>
 </head>
@@ -516,6 +669,7 @@ textarea::placeholder { color:#98a7b1 }
       <div class="brand-tagline">Your AI Assistant</div>
     </div>
   </div>
+
   <div>
     <div class="online"><span class="online-dot"></span>AI ASSISTANT</div>
     <button class="new-chat" id="newChat" type="button">＋ New chat</button>
@@ -535,6 +689,47 @@ textarea::placeholder { color:#98a7b1 }
   <span class="capability">Image Creation</span>
   <span class="capability">Voice Assistant</span>
   <span class="capability">Web Search</span>
+  <span class="capability">Maps &amp; Routes</span>
+</section>
+
+<section class="map-section">
+  <div class="map-heading">Explore places and routes</div>
+
+  <div class="map-description">
+    Find locations and calculate driving directions using CATES AI Maps.
+  </div>
+
+  <div class="route-inputs">
+    <input
+      id="routeOrigin"
+      type="text"
+      placeholder="Starting location"
+      autocomplete="off"
+    >
+
+    <input
+      id="routeDestination"
+      type="text"
+      placeholder="Destination"
+      autocomplete="off"
+    >
+  </div>
+
+  <div class="route-actions">
+    <button class="route-button" id="findRoute" type="button">
+      Find route
+    </button>
+
+    <button class="route-button route-clear" id="clearRoute" type="button">
+      Clear
+    </button>
+  </div>
+
+  <div id="catesMap" aria-label="Interactive map"></div>
+
+  <div id="routeStatus" class="route-status" role="status">
+    Enter a starting point and destination to find a route.
+  </div>
 </section>
 
 <section id="chat" class="chat" aria-live="polite"></section>
@@ -543,6 +738,7 @@ textarea::placeholder { color:#98a7b1 }
   <div class="input-wrap">
     <textarea id="message" rows="2" maxlength="4000"
       placeholder="Ask CATES AI anything..."></textarea>
+
     <button id="send" class="send" type="button">Send ↑</button>
   </div>
 
@@ -563,6 +759,11 @@ textarea::placeholder { color:#98a7b1 }
 
 </main>
 
+<script
+  src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+  crossorigin="">
+</script>
+
 <script>
 "use strict";
 
@@ -574,6 +775,25 @@ const searchButton = document.getElementById("searchButton");
 const imageButton = document.getElementById("imageButton");
 const newChatButton = document.getElementById("newChat");
 const statusText = document.getElementById("status");
+
+// ==================================================
+// CATES AI MAP ELEMENTS
+// ==================================================
+
+const routeOrigin = document.getElementById("routeOrigin");
+const routeDestination = document.getElementById("routeDestination");
+const findRouteButton = document.getElementById("findRoute");
+const clearRouteButton = document.getElementById("clearRoute");
+const routeStatus = document.getElementById("routeStatus");
+
+let catesMap = null;
+let routeLayer = null;
+let originMarker = null;
+let destinationMarker = null;
+
+// ==================================================
+// USER SESSION
+// ==================================================
 
 function getOrCreateId(key) {
   let id = localStorage.getItem(key);
@@ -596,6 +816,241 @@ let pendingSearchResults = null;
 function setStatus(message) {
   statusText.textContent = message || "";
 }
+
+// ==================================================
+// MAP INITIALISATION
+// ==================================================
+
+function setRouteStatus(message) {
+  routeStatus.textContent = message || "";
+}
+
+function initialiseCatesMap() {
+  if (typeof L === "undefined") {
+    setRouteStatus(
+      "The map library could not load. Check your internet connection and refresh."
+    );
+    return;
+  }
+
+  if (catesMap) return;
+
+  catesMap = L.map("catesMap").setView([-13.6333, 28.0], 5);
+
+  L.tileLayer(
+    "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+    {
+      maxZoom: 19,
+      attribution:
+        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+    }
+  ).addTo(catesMap);
+}
+
+// ==================================================
+// LOCATION SEARCH
+// ==================================================
+
+async function geocodeLocation(location) {
+  const endpoint = new URL(
+    "https://nominatim.openstreetmap.org/search"
+  );
+
+  endpoint.searchParams.set("q", location);
+  endpoint.searchParams.set("format", "jsonv2");
+  endpoint.searchParams.set("limit", "1");
+
+  const response = await fetch(endpoint.toString(), {
+    headers: {
+      "Accept": "application/json"
+    }
+  });
+
+  if (!response.ok) {
+    throw new Error("Location search is temporarily unavailable.");
+  }
+
+  const results = await response.json();
+
+  if (!Array.isArray(results) || !results.length) {
+    throw new Error("Could not find the location: " + location);
+  }
+
+  const lat = Number(results[0].lat);
+  const lon = Number(results[0].lon);
+
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+    throw new Error("The location service returned invalid coordinates.");
+  }
+
+  return {
+    lat: lat,
+    lon: lon,
+    name: results[0].display_name
+  };
+}
+
+// ==================================================
+// SAFE MAP POPUP TEXT
+// ==================================================
+
+function escapeMapText(value) {
+  return String(value).replace(/[&<>"']/g, character => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[character]);
+}
+
+// ==================================================
+// ROUTE CALCULATION
+// ==================================================
+
+async function calculateRoute() {
+  const origin = routeOrigin.value.trim();
+  const destination = routeDestination.value.trim();
+
+  if (!origin || !destination) {
+    setRouteStatus(
+      "Please enter both a starting location and destination."
+    );
+    return;
+  }
+
+  findRouteButton.disabled = true;
+  setRouteStatus("Finding locations...");
+
+  try {
+    initialiseCatesMap();
+
+    if (!catesMap) {
+      throw new Error("Map could not be initialised.");
+    }
+
+    const start = await geocodeLocation(origin);
+    const end = await geocodeLocation(destination);
+
+    setRouteStatus("Calculating driving route...");
+
+    const routeUrl =
+      "https://router.project-osrm.org/route/v1/driving/" +
+      start.lon + "," + start.lat + ";" +
+      end.lon + "," + end.lat +
+      "?overview=full&geometries=geojson&steps=true";
+
+    const response = await fetch(routeUrl);
+
+    if (!response.ok) {
+      throw new Error("The routing service is currently unavailable.");
+    }
+
+    const data = await response.json();
+
+    if (
+      data.code !== "Ok" ||
+      !data.routes ||
+      !data.routes.length
+    ) {
+      throw new Error("No driving route could be found.");
+    }
+
+    const route = data.routes[0];
+
+    if (routeLayer) catesMap.removeLayer(routeLayer);
+    if (originMarker) catesMap.removeLayer(originMarker);
+    if (destinationMarker) catesMap.removeLayer(destinationMarker);
+
+    originMarker = L.marker([start.lat, start.lon])
+      .addTo(catesMap)
+      .bindPopup(
+        "<strong>Starting point</strong><br>" +
+        escapeMapText(start.name)
+      );
+
+    destinationMarker = L.marker([end.lat, end.lon])
+      .addTo(catesMap)
+      .bindPopup(
+        "<strong>Destination</strong><br>" +
+        escapeMapText(end.name)
+      );
+
+    routeLayer = L.geoJSON(route.geometry, {
+      style: {
+        color: "#0d9488",
+        weight: 6,
+        opacity: 0.85
+      }
+    }).addTo(catesMap);
+
+    const bounds = routeLayer.getBounds();
+
+    catesMap.fitBounds(bounds, {
+      padding: [30, 30]
+    });
+
+    const distanceKm = (route.distance / 1000).toFixed(1);
+    const durationMinutes = Math.round(route.duration / 60);
+
+    const hours = Math.floor(durationMinutes / 60);
+    const minutes = durationMinutes % 60;
+
+    const durationText = hours
+      ? hours + " hr " + minutes + " min"
+      : minutes + " min";
+
+    setRouteStatus(
+      "Route found. Distance: " + distanceKm +
+      " km. Estimated driving time: " + durationText +
+      ". Actual travel time may vary with traffic, road conditions and route changes."
+    );
+
+  } catch (error) {
+    console.error("CATES MAP ERROR:", error);
+    setRouteStatus(error.message || "Unable to calculate the route.");
+  } finally {
+    findRouteButton.disabled = false;
+  }
+}
+
+// ==================================================
+// CLEAR MAP
+// ==================================================
+
+function clearMapRoute() {
+  if (routeLayer && catesMap) catesMap.removeLayer(routeLayer);
+  if (originMarker && catesMap) catesMap.removeLayer(originMarker);
+  if (destinationMarker && catesMap) catesMap.removeLayer(destinationMarker);
+
+  routeLayer = null;
+  originMarker = null;
+  destinationMarker = null;
+
+  routeOrigin.value = "";
+  routeDestination.value = "";
+
+  setRouteStatus(
+    "Enter a starting point and destination to find a route."
+  );
+
+  if (catesMap) {
+    catesMap.setView([-13.6333, 28.0], 5);
+  }
+}
+
+findRouteButton.addEventListener("click", calculateRoute);
+clearRouteButton.addEventListener("click", clearMapRoute);
+
+routeDestination.addEventListener("keydown", event => {
+  if (event.key === "Enter") {
+    calculateRoute();
+  }
+});
+
+// ==================================================
+// CHAT MESSAGE DISPLAY
+// ==================================================
 
 function addMessage(text, type) {
   const div = document.createElement("div");
@@ -637,6 +1092,10 @@ function addMessage(text, type) {
   return div;
 }
 
+// ==================================================
+// IMAGE DISPLAY
+// ==================================================
+
 function addImage(dataURI, prompt) {
   const div = document.createElement("div");
   div.className = "message bot";
@@ -663,6 +1122,10 @@ function addImage(dataURI, prompt) {
   chat.appendChild(div);
   chat.scrollTop = chat.scrollHeight;
 }
+
+// ==================================================
+// WEB SEARCH RESULTS DISPLAY
+// ==================================================
 
 function addSearchResults(results) {
   const div = document.createElement("div");
@@ -693,9 +1156,13 @@ function addSearchResults(results) {
   chat.scrollTop = chat.scrollHeight;
 }
 
+// ==================================================
+// WELCOME MESSAGE
+// ==================================================
+
 function showWelcome() {
   addMessage(
-    "Welcome to CATES AI!\\n\\nI'm your AI assistant. I can help you explore career opportunities, grow a business, conduct research, develop skills, solve problems, create images and answer questions. You can also speak to me and hear my responses.\\n\\nWhat would you like to achieve today?",
+    "Welcome to CATES AI!\n\nI'm your AI assistant. I can help you explore career opportunities, grow a business, conduct research, develop skills, solve problems, create images and answer questions. You can also speak to me and hear my responses.\n\nWhat would you like to achieve today?",
     "bot"
   );
 }
@@ -840,6 +1307,7 @@ async function sendMessage() {
 
     addMessage(data.reply, "bot");
     pendingSearchResults = null;
+
     setStatus(
       data.saved ? "" : "Response received; saving status was not confirmed."
     );
@@ -1125,7 +1593,7 @@ input.addEventListener("keydown", event => {
   }
 });
 
-// Catch unexpected frontend errors and display them.
+// Catch unexpected frontend errors.
 window.addEventListener("error", event => {
   console.error("CATES frontend error:", event.error || event.message);
   setStatus("A browser error occurred. Refresh the page and try again.");
@@ -1147,8 +1615,14 @@ if ("serviceWorker" in navigator) {
   });
 }
 
+// ==================================================
+// START CATES AI
+// ==================================================
+
+initialiseCatesMap();
 loadHistory();
 </script>
+
 </body>
 </html>`;
 
@@ -1159,24 +1633,62 @@ loadHistory();
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+
+    // ==================================================
     // GOOGLE SEARCH CONSOLE VERIFICATION
+    // ==================================================
 
-if (
-  url.pathname === "/google9a9f5b0e214ad680.html" &&
-  request.method === "GET"
-) {
-  return new Response(
-    "google-site-verification: google9a9f5b0e214ad680.html",
-    {
-      headers: {
-        "Content-Type": "text/html; charset=UTF-8",
-        "Cache-Control": "no-store"
-      }
+    if (
+      url.pathname === "/google9a9f5b0e214ad680.html" &&
+      request.method === "GET"
+    ) {
+      return new Response(
+        "google-site-verification: google9a9f5b0e214ad680.html",
+        {
+          headers: {
+            "Content-Type": "text/html; charset=UTF-8",
+            "Cache-Control": "no-store"
+          }
+        }
+      );
     }
-  );
-}
 
+    // ==================================================
+    // ROBOTS.TXT
+    // ==================================================
+
+    if (
+      url.pathname === "/robots.txt" &&
+      request.method === "GET"
+    ) {
+      return new Response(ROBOTS_TXT, {
+        headers: {
+          "Content-Type": "text/plain; charset=UTF-8",
+          "Cache-Control": "public, max-age=3600"
+        }
+      });
+    }
+
+    // ==================================================
+    // XML SITEMAP
+    // ==================================================
+
+    if (
+      url.pathname === "/sitemap.xml" &&
+      request.method === "GET"
+    ) {
+      return new Response(SITEMAP_XML, {
+        headers: {
+          "Content-Type": "application/xml; charset=UTF-8",
+          "Cache-Control": "public, max-age=3600"
+        }
+      });
+    }
+
+    // ==================================================
     // PWA MANIFEST
+    // ==================================================
+
     if (
       url.pathname === "/manifest.webmanifest" &&
       request.method === "GET"
@@ -1189,7 +1701,10 @@ if (
       });
     }
 
+    // ==================================================
     // PWA ICON
+    // ==================================================
+
     if (
       url.pathname === "/icon.svg" &&
       request.method === "GET"
@@ -1202,7 +1717,10 @@ if (
       });
     }
 
+    // ==================================================
     // PWA SERVICE WORKER
+    // ==================================================
+
     if (
       url.pathname === "/sw.js" &&
       request.method === "GET"
@@ -1216,7 +1734,10 @@ if (
       });
     }
 
+    // ==================================================
     // WEBSITE
+    // ==================================================
+
     if (url.pathname === "/" && request.method === "GET") {
       return new Response(HTML, {
         headers: {
@@ -1265,6 +1786,7 @@ if (
 
       } catch (error) {
         console.error("HISTORY ERROR:", error.stack || error.message);
+
         return jsonError(
           "Unable to retrieve conversation history. Check the D1 schema and DB binding.",
           500
@@ -1685,6 +2207,15 @@ if (
       }
     }
 
-    return new Response("Not found", { status: 404 });
+    // ==================================================
+    // NOT FOUND
+    // ==================================================
+
+    return new Response("Not found", {
+      status: 404,
+      headers: {
+        "Content-Type": "text/plain; charset=UTF-8"
+      }
+    });
   }
 };
