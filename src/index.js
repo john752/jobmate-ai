@@ -1,3 +1,4 @@
+
 const CHAT_MODEL = "@cf/zai-org/glm-4.7-flash";
 const IMAGE_MODEL = "@cf/black-forest-labs/flux-1-schnell";
 const TRANSCRIPTION_MODEL = "@cf/openai/whisper-large-v3-turbo";
@@ -120,7 +121,7 @@ const CATES_MANIFEST = {
 };
 
 const CATES_SERVICE_WORKER = `
-const CACHE_NAME = "cates-ai-shell-v5";
+const CACHE_NAME = "cates-ai-shell-v6";
 
 self.addEventListener("install", event => {
   event.waitUntil((async () => {
@@ -211,9 +212,11 @@ self.addEventListener("fetch", event => {
 
 // ==================================================
 // CATES AI WEBSITE
+// IMPORTANT: String.raw PRESERVES ESCAPES IN THE
+// EMBEDDED BROWSER JAVASCRIPT.
 // ==================================================
 
-const HTML = `<!DOCTYPE html>
+const HTML = String.raw`<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -525,6 +528,8 @@ textarea::placeholder { color:#98a7b1 }
 </main>
 
 <script>
+"use strict";
+
 const chat = document.getElementById("chat");
 const input = document.getElementById("message");
 const sendButton = document.getElementById("send");
@@ -654,7 +659,7 @@ function addSearchResults(results) {
 
 function showWelcome() {
   addMessage(
-    "Welcome to CATES AI!\n\nI'm your AI assistant. I can help you explore career opportunities, grow a business, conduct research, develop skills, solve problems, create images and answer questions. You can also speak to me and hear my responses.\n\nWhat would you like to achieve today?",
+    "Welcome to CATES AI!\\n\\nI'm your AI assistant. I can help you explore career opportunities, grow a business, conduct research, develop skills, solve problems, create images and answer questions. You can also speak to me and hear my responses.\\n\\nWhat would you like to achieve today?",
     "bot"
   );
 }
@@ -691,7 +696,7 @@ async function loadHistory() {
     }
   } catch (error) {
     showWelcome();
-    console.log("History error:", error.message);
+    console.error("History error:", error);
   }
 }
 
@@ -699,7 +704,7 @@ async function loadHistory() {
 // START A NEW CONVERSATION
 // ==================================================
 
-async function startNewChat() {
+function startNewChat() {
   conversationId = crypto.randomUUID();
 
   localStorage.setItem(
@@ -767,7 +772,7 @@ async function sendMessage() {
           addSearchResults(searchResults);
         }
       } catch (error) {
-        console.log("Automatic search:", error.message);
+        console.error("Automatic search:", error);
         setStatus(
           "Web search unavailable. Continuing without current search results."
         );
@@ -804,10 +809,13 @@ async function sendMessage() {
     );
 
   } catch (error) {
+    console.error("Send message error:", error);
+
     addMessage(
       "I couldn't complete that request. " + error.message,
       "bot"
     );
+
     setStatus("Please try again.");
   } finally {
     sendButton.disabled = false;
@@ -1081,6 +1089,16 @@ input.addEventListener("keydown", event => {
   }
 });
 
+// Catch unexpected frontend errors and display them.
+window.addEventListener("error", event => {
+  console.error("CATES frontend error:", event.error || event.message);
+  setStatus("A browser error occurred. Refresh the page and try again.");
+});
+
+window.addEventListener("unhandledrejection", event => {
+  console.error("CATES async error:", event.reason);
+});
+
 // ==================================================
 // PWA SERVICE WORKER REGISTRATION
 // ==================================================
@@ -1150,7 +1168,7 @@ export default {
     if (url.pathname === "/" && request.method === "GET") {
       return new Response(HTML, {
         headers: {
-          "Content-Type": "text/html;charset=UTF-8",
+          "Content-Type": "text/html; charset=UTF-8",
           "Cache-Control": "no-store"
         }
       });
@@ -1194,7 +1212,7 @@ export default {
         );
 
       } catch (error) {
-        console.log("HISTORY ERROR:", error.stack || error.message);
+        console.error("HISTORY ERROR:", error.stack || error.message);
         return jsonError(
           "Unable to retrieve conversation history. Check the D1 schema and DB binding.",
           500
@@ -1232,7 +1250,7 @@ export default {
           return jsonError("Invalid session or conversation ID.");
         }
 
-        // Create the user if it does not already exist.
+        // Create the user.
         await env.DB.prepare(
           "INSERT OR IGNORE INTO users (id, email, full_name, country) VALUES (?, ?, ?, ?)"
         ).bind(
@@ -1242,7 +1260,7 @@ export default {
           "Unknown"
         ).run();
 
-        // Create the conversation if it does not already exist.
+        // Create the conversation.
         await env.DB.prepare(
           "INSERT OR IGNORE INTO conversations (id, user_id, title) VALUES (?, ?, ?)"
         ).bind(
@@ -1251,7 +1269,7 @@ export default {
           message.substring(0, 80)
         ).run();
 
-        // Confirm that this conversation belongs to this user.
+        // Verify conversation ownership.
         const conversation = await env.DB.prepare(
           "SELECT id FROM conversations WHERE id = ? AND user_id = ?"
         ).bind(conversationId, sessionId).first();
@@ -1263,8 +1281,7 @@ export default {
           );
         }
 
-        // Save the user's message BEFORE calling the AI.
-        // This protects the message if model inference fails.
+        // Save the user message before AI inference.
         await env.DB.prepare(
           "INSERT INTO messages (id, conversation_id, role, content) VALUES (?, ?, ?, ?)"
         ).bind(
@@ -1327,7 +1344,7 @@ export default {
         const reply = extractCloudflareText(result);
 
         if (!reply) {
-          console.log(
+          console.error(
             "EMPTY MODEL RESPONSE:",
             JSON.stringify(result).slice(0, 2000)
           );
@@ -1338,7 +1355,7 @@ export default {
           );
         }
 
-        // Save the assistant response.
+        // Save assistant response.
         await env.DB.prepare(
           "INSERT INTO messages (id, conversation_id, role, content) VALUES (?, ?, ?, ?)"
         ).bind(
@@ -1357,7 +1374,7 @@ export default {
         });
 
       } catch (error) {
-        console.log(
+        console.error(
           "CHAT ERROR:",
           error.stack || error.message
         );
@@ -1395,7 +1412,7 @@ export default {
         });
 
         if (!result || !result.image) {
-          console.log(
+          console.error(
             "IMAGE MODEL RESPONSE:",
             JSON.stringify(result).slice(0, 1000)
           );
@@ -1411,7 +1428,7 @@ export default {
         });
 
       } catch (error) {
-        console.log("IMAGE ERROR:", error.stack || error.message);
+        console.error("IMAGE ERROR:", error.stack || error.message);
 
         return jsonError(
           "Unable to generate the image. Please try again.",
@@ -1468,7 +1485,7 @@ export default {
         return Response.json({ text: transcription });
 
       } catch (error) {
-        console.log(
+        console.error(
           "TRANSCRIPTION ERROR:",
           error.stack || error.message
         );
@@ -1526,7 +1543,7 @@ export default {
         });
 
       } catch (error) {
-        console.log("SPEECH ERROR:", error.stack || error.message);
+        console.error("SPEECH ERROR:", error.stack || error.message);
 
         return jsonError(
           "Unable to generate spoken audio.",
@@ -1575,7 +1592,7 @@ export default {
         });
 
         if (!response.ok) {
-          console.log(
+          console.error(
             "BRAVE SEARCH STATUS:",
             response.status
           );
@@ -1607,7 +1624,7 @@ export default {
         });
 
       } catch (error) {
-        console.log("SEARCH ERROR:", error.stack || error.message);
+        console.error("SEARCH ERROR:", error.stack || error.message);
 
         return jsonError(
           "Web search failed. Please try again.",
