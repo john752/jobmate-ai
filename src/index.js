@@ -104,7 +104,9 @@ function extractCloudflareText(result) {
   ];
 
   for (const value of candidates) {
-    if (typeof value === "string" && value.trim()) return value.trim();
+    if (typeof value === "string" && value.trim()) {
+      return value.trim();
+    }
 
     if (Array.isArray(value)) {
       const combined = value
@@ -169,16 +171,18 @@ const CATES_MANIFEST = {
 };
 
 const CATES_SERVICE_WORKER = `
-const CACHE_NAME = "cates-ai-shell-v2";
+const CACHE_NAME = "cates-ai-shell-v3";
 
 self.addEventListener("install", event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
 
     try {
-      await cache.add("/");
-      await cache.add("/manifest.webmanifest");
-      await cache.add("/icon.svg");
+      await cache.addAll([
+        "/",
+        "/manifest.webmanifest",
+        "/icon.svg"
+      ]);
     } catch (error) {
       console.log("CATES AI cache setup:", error);
     }
@@ -212,7 +216,9 @@ self.addEventListener("fetch", event => {
     request.method !== "GET" ||
     url.origin !== self.location.origin ||
     url.pathname.startsWith("/api/")
-  ) return;
+  ) {
+    return;
+  }
 
   if (request.mode === "navigate") {
     event.respondWith((async () => {
@@ -231,7 +237,9 @@ self.addEventListener("fetch", event => {
             "CATES AI is offline. Reconnect to use your AI assistant.",
             {
               status: 503,
-              headers: { "Content-Type": "text/plain; charset=utf-8" }
+              headers: {
+                "Content-Type": "text/plain; charset=utf-8"
+              }
             }
           );
       }
@@ -245,6 +253,7 @@ self.addEventListener("fetch", event => {
   ) {
     event.respondWith((async () => {
       const cached = await caches.match(request);
+
       if (cached) return cached;
 
       const response = await fetch(request);
@@ -258,6 +267,7 @@ self.addEventListener("fetch", event => {
     })());
   }
 });
+
 `;
 
 export default {
@@ -268,7 +278,10 @@ export default {
     // PWA MANIFEST
     // ==================================================
 
-    if (url.pathname === "/manifest.webmanifest" && request.method === "GET") {
+    if (
+      url.pathname === "/manifest.webmanifest" &&
+      request.method === "GET"
+    ) {
       return new Response(JSON.stringify(CATES_MANIFEST), {
         headers: {
           "Content-Type": "application/manifest+json; charset=UTF-8",
@@ -281,7 +294,10 @@ export default {
     // PWA ICON
     // ==================================================
 
-    if (url.pathname === "/icon.svg" && request.method === "GET") {
+    if (
+      url.pathname === "/icon.svg" &&
+      request.method === "GET"
+    ) {
       return new Response(CATES_ICON, {
         headers: {
           "Content-Type": "image/svg+xml",
@@ -294,7 +310,10 @@ export default {
     // PWA SERVICE WORKER
     // ==================================================
 
-    if (url.pathname === "/sw.js" && request.method === "GET") {
+    if (
+      url.pathname === "/sw.js" &&
+      request.method === "GET"
+    ) {
       return new Response(CATES_SERVICE_WORKER, {
         headers: {
           "Content-Type": "application/javascript; charset=UTF-8",
@@ -802,7 +821,7 @@ async function sendMessage() {
 
   try {
     const needsWebSearch =
-      /\b(jobs?|vacancies|hiring|recruitment|opportunities|latest|today|currently open|this week|current price|latest news|open now)\b/i.test(message);
+      /\\b(jobs?|vacancies|hiring|recruitment|opportunities|latest|today|currently open|this week|current price|latest news|open now)\\b/i.test(message);
 
     if (needsWebSearch && !searchResults) {
       setStatus("Searching for current information...");
@@ -1118,7 +1137,10 @@ loadHistory();
     // RESTORE CONVERSATION HISTORY
     // ==================================================
 
-    if (url.pathname === "/api/history" && request.method === "GET") {
+    if (
+      url.pathname === "/api/history" &&
+      request.method === "GET"
+    ) {
       try {
         if (!env.DB) {
           return jsonError("Database binding is missing.", 503);
@@ -1157,7 +1179,10 @@ loadHistory();
     // CATES AI CHAT
     // ==================================================
 
-    if (url.pathname === "/api/chat" && request.method === "POST") {
+    if (
+      url.pathname === "/api/chat" &&
+      request.method === "POST"
+    ) {
       try {
         if (!env.AI || !env.DB) {
           return jsonError(
@@ -1320,7 +1345,10 @@ loadHistory();
     // IMAGE GENERATION
     // ==================================================
 
-    if (url.pathname === "/api/image" && request.method === "POST") {
+    if (
+      url.pathname === "/api/image" &&
+      request.method === "POST"
+    ) {
       try {
         if (!env.AI) {
           return jsonError("Cloudflare AI binding is missing.", 503);
@@ -1368,7 +1396,10 @@ loadHistory();
     // VOICE TRANSCRIPTION
     // ==================================================
 
-    if (url.pathname === "/api/transcribe" && request.method === "POST") {
+    if (
+      url.pathname === "/api/transcribe" &&
+      request.method === "POST"
+    ) {
       try {
         if (!env.AI) {
           return jsonError("Cloudflare AI binding is missing.", 503);
@@ -1425,7 +1456,10 @@ loadHistory();
     // TEXT TO SPEECH
     // ==================================================
 
-    if (url.pathname === "/api/speak" && request.method === "POST") {
+    if (
+      url.pathname === "/api/speak" &&
+      request.method === "POST"
+    ) {
       try {
         if (!env.AI) {
           return jsonError("Cloudflare AI binding is missing.", 503);
@@ -1477,7 +1511,10 @@ loadHistory();
     // WEB SEARCH — BRAVE SEARCH API
     // ==================================================
 
-    if (url.pathname === "/api/search" && request.method === "GET") {
+    if (
+      url.pathname === "/api/search" &&
+      request.method === "GET"
+    ) {
       try {
         if (!env.BRAVE_SEARCH_API_KEY) {
           return jsonError(
