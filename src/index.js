@@ -1123,6 +1123,22 @@ loadHistory();
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    // GOOGLE SEARCH CONSOLE VERIFICATION
+
+if (
+  url.pathname === "/google9a9f5b0e214ad680.html" &&
+  request.method === "GET"
+) {
+  return new Response(
+    "google-site-verification: google9a9f5b0e214ad680.html",
+    {
+      headers: {
+        "Content-Type": "text/html; charset=UTF-8",
+        "Cache-Control": "no-store"
+      }
+    }
+  );
+}
 
     // PWA MANIFEST
     if (
