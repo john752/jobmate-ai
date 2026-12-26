@@ -594,7 +594,6 @@ async function initialiseDatabase(db) {
       CREATE INDEX IF NOT EXISTS cates_rate_limits_expiry_idx
       ON cates_rate_limits(expires_at)
     `)
-  ]);
 }
 
 // ============================================================
