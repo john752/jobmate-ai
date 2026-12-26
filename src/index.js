@@ -1,4 +1,3 @@
-
 // ============================================================
 // CATES AI — COMPLETE CLOUDFLARE WORKER
 // Created and maintained by John Phiri
@@ -21,6 +20,8 @@
 // IMPORTANT:
 // - Existing D1 database is preserved.
 // - No existing tables are dropped.
+// - Existing cates_auth_accounts and cates_auth_sessions are left untouched.
+// - Authentication uses isolated v2 tables to avoid schema collisions.
 // - No destructive database migrations.
 // ============================================================
 
@@ -135,7 +136,7 @@ const PAGE_CONTENT = {
     title: "Privacy Policy | CATES AI",
     description: "CATES AI privacy information.",
     heading: "Privacy Policy",
-    body: "CATES AI processes messages, uploaded documents and images to provide AI responses and associated features. Guest conversations may be stored in the connected database. Uploaded workspace files are processed for the requested task and are not currently stored as a permanent file library. Third-party services, including Cloudflare Workers AI and browser-delivered document libraries, may process information when their features are used. Do not submit passwords, financial credentials or sensitive personal information."
+    body: "CATES AI processes messages, uploaded documents and images to provide AI responses and associated features. Guest conversations may be stored in the connected database. If you create an account, your name, email address, country, salted password hash and server-side session records are stored to provide account access. Authentication cookies are HttpOnly, Secure and SameSite=Lax. Uploaded workspace files are processed for the requested task and are not currently stored as a permanent file library. Third-party services, including Cloudflare Workers AI and browser-delivered document libraries, may process information when their features are used. Do not submit passwords, financial credentials or sensitive personal information."
   },
   "/terms": {
     title: "Terms of Use | CATES AI",
@@ -376,6 +377,37 @@ async function initialiseDatabase(db) {
       )
     `),
 
+    // Authentication v2 tables are additive. Earlier authentication tables
+    // are retained untouched to avoid assuming their existing column layout.
+    db.prepare(`
+      CREATE TABLE IF NOT EXISTS cates_auth_v2_accounts (
+        id TEXT PRIMARY KEY,
+        user_id TEXT,
+        full_name TEXT NOT NULL,
+        email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+        password_hash TEXT NOT NULL,
+        password_salt TEXT NOT NULL,
+        account_type TEXT NOT NULL DEFAULT 'free',
+        country TEXT DEFAULT 'Unknown',
+        email_verified INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )
+    `),
+
+    db.prepare(`
+      CREATE TABLE IF NOT EXISTS cates_auth_v2_sessions (
+        id TEXT PRIMARY KEY,
+        account_id TEXT,
+        token_hash TEXT NOT NULL UNIQUE,
+        session_type TEXT NOT NULL DEFAULT 'user',
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        expires_at TEXT NOT NULL,
+        last_seen TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (account_id) REFERENCES cates_auth_v2_accounts(id) ON DELETE CASCADE
+      )
+    `),
+
     db.prepare(`
       CREATE INDEX IF NOT EXISTS cates_messages_conversation_idx
       ON cates_messages(conversation_id, created_at)
@@ -406,11 +438,322 @@ async function hashValue(value) {
     .join("");
 }
 
+// ============================================================
+// AUTHENTICATION — PBKDF2 + opaque server-side sessions
+// ============================================================
+
+const AUTH_COOKIE = "cates_session";
+const AUTH_SESSION_DAYS = 30;
+const PBKDF2_ITERATIONS = 310000;
+
+function bytesToBase64Url(bytes) {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+function base64UrlToBytes(value) {
+  const normal = value.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = normal + "=".repeat((4 - normal.length % 4) % 4);
+  return Uint8Array.from(atob(padded), character => character.charCodeAt(0));
+}
+
+function randomToken(bytes = 32) {
+  const data = new Uint8Array(bytes);
+  crypto.getRandomValues(data);
+  return bytesToBase64Url(data);
+}
+
+function getCookie(request, name) {
+  const cookieHeader = request.headers.get("Cookie") || "";
+  for (const part of cookieHeader.split(";")) {
+    const index = part.indexOf("=");
+    if (index < 0) continue;
+    if (part.slice(0, index).trim() === name) {
+      return part.slice(index + 1).trim();
+    }
+  }
+  return "";
+}
+
+function authCookie(token, maxAge = AUTH_SESSION_DAYS * 86400) {
+  return `${AUTH_COOKIE}=${token}; Path=/; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Lax`;
+}
+
+async function derivePassword(password, salt) {
+  const key = await crypto.subtle.importKey(
+    "raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]
+  );
+  const bits = await crypto.subtle.deriveBits({
+    name: "PBKDF2", hash: "SHA-256", salt, iterations: PBKDF2_ITERATIONS
+  }, key, 256);
+  return new Uint8Array(bits);
+}
+
+function constantTimeEqual(a, b) {
+  if (a.length !== b.length) return false;
+  let difference = 0;
+  for (let i = 0; i < a.length; i++) difference |= a[i] ^ b[i];
+  return difference === 0;
+}
+    throw new HttpError("Invalid JSON request body.");
+  }
+
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    throw new HttpError("Invalid request data.");
+  }
+
+  return body;
+}
+
+async function readFormData(request, maxBytes) {
+  const bytes = await readLimitedBody(request, maxBytes);
+
+  try {
+    const copy = new Request(request.url, {
+      method: "POST",
+      headers: request.headers,
+      body: bytes
+    });
+
+    return await copy.formData();
+  } catch {
+    throw new HttpError("Invalid multipart form data.");
+  }
+}
+
+// ============================================================
+// DATABASE
+// ============================================================
+
+async function initialiseDatabase(db) {
+  await db.batch([
+    db.prepare(`
+      CREATE TABLE IF NOT EXISTS cates_users (
+        id TEXT PRIMARY KEY,
+        email TEXT,
+        full_name TEXT DEFAULT 'Guest',
+        country TEXT DEFAULT 'Unknown',
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP
+      )
+    `),
+
+    db.prepare(`
+      CREATE TABLE IF NOT EXISTS cates_conversations (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        title TEXT,
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+        updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+      )
+    `),
+
+    db.prepare(`
+      CREATE TABLE IF NOT EXISTS cates_messages (
+        id TEXT PRIMARY KEY,
+        conversation_id TEXT NOT NULL,
+        role TEXT NOT NULL,
+        content TEXT NOT NULL,
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP
+      )
+    `),
+
+    db.prepare(`
+      CREATE TABLE IF NOT EXISTS cates_feedback (
+        id TEXT PRIMARY KEY,
+        session_id TEXT,
+        message TEXT NOT NULL,
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP
+      )
+    `),
+
+    db.prepare(`
+      CREATE TABLE IF NOT EXISTS cates_rate_limits (
+        rate_key TEXT PRIMARY KEY,
+        window_start INTEGER NOT NULL,
+        request_count INTEGER NOT NULL DEFAULT 0,
+        expires_at INTEGER NOT NULL
+      )
+    `),
+
+    // Authentication v2 tables are additive. Earlier authentication tables
+    // are retained untouched to avoid assuming their existing column layout.
+    db.prepare(`
+      CREATE TABLE IF NOT EXISTS cates_auth_v2_accounts (
+        id TEXT PRIMARY KEY,
+        user_id TEXT,
+        full_name TEXT NOT NULL,
+        email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+        password_hash TEXT NOT NULL,
+        password_salt TEXT NOT NULL,
+        account_type TEXT NOT NULL DEFAULT 'free',
+        country TEXT DEFAULT 'Unknown',
+        email_verified INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )
+    `),
+
+    db.prepare(`
+      CREATE TABLE IF NOT EXISTS cates_auth_v2_sessions (
+        id TEXT PRIMARY KEY,
+        account_id TEXT,
+        token_hash TEXT NOT NULL UNIQUE,
+        session_type TEXT NOT NULL DEFAULT 'user',
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        expires_at TEXT NOT NULL,
+        last_seen TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (account_id) REFERENCES cates_auth_v2_accounts(id) ON DELETE CASCADE
+      )
+    `),
+
+    db.prepare(`
+      CREATE INDEX IF NOT EXISTS cates_messages_conversation_idx
+      ON cates_messages(conversation_id, created_at)
+    `),
+
+    db.prepare(`
+      CREATE INDEX IF NOT EXISTS cates_conversations_user_idx
+      ON cates_conversations(user_id, updated_at)
+    `),
+
+    db.prepare(`
+      CREATE INDEX IF NOT EXISTS cates_rate_limits_expiry_idx
+      ON cates_rate_limits(expires_at)
+    `)
+  ]);
+}
+
+// ============================================================
+// RATE LIMITING
+// ============================================================
+
+async function hashValue(value) {
+  const bytes = new TextEncoder().encode(value);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+
+  return Array.from(new Uint8Array(digest))
+    .map(byte => byte.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+// ============================================================
+// AUTHENTICATION — PBKDF2 + opaque server-side sessions
+// ============================================================
+
+const AUTH_COOKIE = "cates_session";
+const AUTH_SESSION_DAYS = 30;
+const PBKDF2_ITERATIONS = 310000;
+
+function bytesToBase64Url(bytes) {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+function base64UrlToBytes(value) {
+  const normal = value.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = normal + "=".repeat((4 - normal.length % 4) % 4);
+  return Uint8Array.from(atob(padded), character => character.charCodeAt(0));
+}
+
+function randomToken(bytes = 32) {
+  const data = new Uint8Array(bytes);
+  crypto.getRandomValues(data);
+  return bytesToBase64Url(data);
+}
+
+function getCookie(request, name) {
+  const cookieHeader = request.headers.get("Cookie") || "";
+  for (const part of cookieHeader.split(";")) {
+    const index = part.indexOf("=");
+    if (index < 0) continue;
+    if (part.slice(0, index).trim() === name) {
+      return part.slice(index + 1).trim();
+    }
+  }
+  return "";
+}
+
+function authCookie(token, maxAge = AUTH_SESSION_DAYS * 86400) {
+  return `${AUTH_COOKIE}=${token}; Path=/; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Lax`;
+}
+
+async function derivePassword(password, salt) {
+  const key = await crypto.subtle.importKey(
+    "raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]
+  );
+  const bits = await crypto.subtle.deriveBits({
+    name: "PBKDF2", hash: "SHA-256", salt, iterations: PBKDF2_ITERATIONS
+  }, key, 256);
+  return new Uint8Array(bits);
+}
+
+function constantTimeEqual(a, b) {
+  if (a.length !== b.length) return false;
+  let difference = 0;
+  for (let i = 0; i < a.length; i++) difference |= a[i] ^ b[i];
+  return difference === 0;
+}
+
+async function createAuthSession(db, accountId) {
+  const token = randomToken(32);
+  const tokenHash = await hashValue(token);
+  const expiresAt = new Date(Date.now() + AUTH_SESSION_DAYS * 86400000).toISOString();
+  await db.prepare(`
+    INSERT INTO cates_auth_v2_sessions
+      (id, account_id, token_hash, session_type, expires_at)
+    VALUES (?, ?, ?, 'user', ?)
+  `).bind(makeId(), accountId, tokenHash, expiresAt).run();
+  return token;
+}
+
+async function getAuthenticatedAccount(request, db) {
+  const token = getCookie(request, AUTH_COOKIE);
+  if (!token || token.length > 200) return null;
+  const tokenHash = await hashValue(token);
+  const row = await db.prepare(`
+    SELECT a.id AS account_id, a.user_id, a.full_name, a.email,
+           a.account_type, a.country, s.id AS session_id
+    FROM cates_auth_v2_sessions s
+    JOIN cates_auth_v2_accounts a ON a.id = s.account_id
+    WHERE s.token_hash = ? AND s.expires_at > ?
+    LIMIT 1
+  `).bind(tokenHash, new Date().toISOString()).first();
+  if (!row || !validId(row.user_id)) return null;
+  await db.prepare(`
+    UPDATE cates_auth_v2_sessions SET last_seen = CURRENT_TIMESTAMP WHERE id = ?
+  `).bind(row.session_id).run();
+  return row;
+}
+
+async function migrateGuestConversations(db, guestSessionId, userId) {
+  if (!validId(guestSessionId) || !validId(userId) || guestSessionId === userId) return;
+  await db.prepare(`
+    UPDATE cates_conversations SET user_id = ?, updated_at = CURRENT_TIMESTAMP
+    WHERE user_id = ?
+  `).bind(userId, guestSessionId).run();
+}
+
+function authProfile(account) {
+  return {
+    id: account.user_id,
+    fullName: account.full_name,
+    email: account.email,
+    accountType: account.account_type || "free",
+    country: account.country || "Unknown"
+  };
+}
+
 function getClientIP(request) {
   return cleanText(request.headers.get("CF-Connecting-IP") || "unknown", 100);
 }
 
 const RATE_LIMITS = {
+  "/api/auth/me": 60,
+  "/api/auth/register": 5,
+  "/api/auth/login": 5,
+  "/api/auth/logout": 10,
   "/api/chat": 20,
   "/api/image": 4,
   "/api/vision": 8,
@@ -453,8 +796,6 @@ async function enforceRateLimit(request, env, path) {
 
   const row = await env.DB.prepare(`
     SELECT request_count FROM cates_rate_limits WHERE rate_key = ?
-  `).bind(rateKey).first();
-
   if (Number(row && row.request_count || 0) > limit) {
     const retryAfter = Math.max(
       1,
@@ -723,6 +1064,16 @@ a {color:var(--teal)}
   display:grid;place-items:center;font-size:16px;
 }
 .icon-button:hover {background:var(--panel2)}
+.account-button {
+  border:1px solid var(--border);background:var(--navy);color:#fff;
+  border-radius:10px;padding:9px 13px;font-size:11px;font-weight:750;
+}
+.account-button:hover {background:#1b465b}
+.auth-tabs {display:flex;gap:7px;margin-bottom:12px}
+.auth-tab {flex:1;border:1px solid var(--border);background:var(--panel2);color:var(--text);border-radius:8px;padding:10px;font-size:11px;font-weight:700}
+.auth-tab.active {background:var(--navy);color:#fff;border-color:var(--navy)}
+.auth-note {font-size:11px;line-height:1.6;color:var(--muted);margin-top:12px}
+.auth-error {font-size:11px;color:#dc2626;min-height:18px;margin-top:8px}
 .mobile-brand {display:none;align-items:center;gap:8px;font-size:14px;font-weight:800}
 .mobile-brand img {width:30px;height:30px}
 .assistant-status {font-size:10px;color:var(--muted);display:flex;align-items:center;gap:6px}
@@ -743,301 +1094,42 @@ a {color:var(--teal)}
   filter:drop-shadow(0 8px 14px rgba(13,148,136,.15));
 }
 .welcome h1 {
-  font-size:clamp(26px,4vw,39px);
-  letter-spacing:-1.3px;
-  margin:0 0 12px;
-  color:var(--text);
-}
-.gradient {
-  background:linear-gradient(95deg,#65a30d,#0d9488);
-  color:transparent;background-clip:text;-webkit-background-clip:text;
-}
-.welcome p {
-  color:var(--muted);font-size:14px;line-height:1.7;
-  max-width:550px;margin:0 auto;
-}
-.suggestions {
-  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:11px;width:min(680px,100%);margin:22px auto 0;
-}
-.suggestion {
-  border:1px solid var(--border);background:var(--panel);
-  border-radius:13px;padding:14px;text-align:left;
-  color:var(--text);min-height:78px;transition:.18s;
-}
-.suggestion:hover {border-color:#8bc34a;transform:translateY(-2px)}
-.suggestion strong {font-size:12px;display:block;margin-bottom:6px}
-.suggestion span {font-size:11px;color:var(--muted);line-height:1.5}
-.messages {
-  width:min(820px,100%);
-  margin:0 auto;
-  display:flex;flex-direction:column;gap:18px;
-}
-.message-row {display:flex;gap:11px;align-items:flex-start;max-width:100%}
-.message-row.user-row {justify-content:flex-end}
-.message-avatar {
-  flex:0 0 31px;width:31px;height:31px;border-radius:10px;
-  display:grid;place-items:center;background:var(--navy);color:white;
-  font-size:11px;font-weight:800;
-}
-.user-row .message-avatar {display:none}
-.message-body {max-width:min(720px,90%);min-width:0}
-.message-name {font-size:10px;color:var(--muted);margin:0 0 6px 2px;font-weight:700}
-.bubble {
-  padding:13px 16px;border-radius:14px;
-  font-size:13px;line-height:1.75;white-space:pre-wrap;
-  overflow-wrap:anywhere;
-}
-.bot-row .bubble {background:var(--panel);border:1px solid var(--border);border-top-left-radius:4px}
-.user-row .bubble {background:#e6f3e8;color:#234a35;border-top-right-radius:4px}
-[data-theme="dark"] .user-row .bubble {background:#234b3b;color:#e9fff1}
-.message-actions {display:flex;gap:6px;margin-top:7px}
-.message-action {
-  border:1px solid var(--border);background:var(--panel);
-  color:var(--muted);border-radius:7px;padding:5px 8px;font-size:10px;
-}
-.message-action:hover {color:var(--teal)}
-.message-image {max-width:100%;width:min(520px,100%);border-radius:12px;margin-top:10px;display:block}
-.message-links {margin-top:9px}
-.source-card {padding:10px;border:1px solid var(--border);border-radius:9px;margin-top:8px;background:var(--panel)}
-.source-card a {font-size:12px;font-weight:700;text-decoration:none}
-.source-card p {font-size:11px;line-height:1.5;color:var(--muted);margin:5px 0 0}
-.typing {display:flex;gap:5px;padding:12px}
-.typing i {width:6px;height:6px;border-radius:50%;background:#0d9488;animation:pulse 1s infinite}
-.typing i:nth-child(2){animation-delay:.15s}
-.typing i:nth-child(3){animation-delay:.3s}
-@keyframes pulse {0%,70%,100%{opacity:.3;transform:translateY(0)}35%{opacity:1;transform:translateY(-4px)}}
-.composer-area {
-  flex:0 0 auto;padding:10px 20px 14px;
-  background:linear-gradient(transparent,var(--bg) 16%);
-}
-.composer-inner {width:min(820px,100%);margin:auto}
-.composer {
-  border:1px solid var(--border);border-radius:17px;
-  background:var(--panel);box-shadow:0 7px 25px rgba(16,38,56,.06);
-  padding:10px 11px 9px;
-}
-.composer textarea {
-  display:block;width:100%;min-height:48px;max-height:170px;
-  resize:none;border:0;outline:0;background:transparent;
-  color:var(--text);font-size:14px;line-height:1.6;padding:8px 7px;
-}
-.composer textarea::placeholder {color:var(--muted)}
-.composer-bottom {display:flex;align-items:center;justify-content:space-between;gap:10px}
-.composer-tools {display:flex;gap:6px;flex-wrap:wrap}
-.tool {
-  border:0;background:transparent;color:var(--muted);
-  border-radius:8px;padding:8px 9px;font-size:11px;
-}
-.tool:hover {background:var(--panel2);color:var(--teal)}
-.send-button {
-  border:0;border-radius:10px;background:var(--navy);
-  color:white;font-weight:700;padding:10px 16px;font-size:12px;
-}
-.send-button:hover {background:#1b465b}
-.composer-hint {text-align:center;color:var(--muted);font-size:9px;padding-top:9px}
-.status-line {font-size:10px;color:var(--teal);min-height:15px;padding:4px 5px}
-.overlay {
-  position:fixed;inset:0;background:rgba(5,17,25,.52);
-  z-index:40;display:none;align-items:center;justify-content:center;padding:15px;
-}
-.overlay.open {display:flex}
-.modal {
-  width:min(850px,100%);max-height:90dvh;overflow:auto;
-  background:var(--panel);border:1px solid var(--border);
-  border-radius:17px;box-shadow:var(--shadow);
-}
-.modal-header {
-  display:flex;justify-content:space-between;align-items:center;
-  padding:17px 19px;border-bottom:1px solid var(--border);
-}
-.modal-header h2 {font-size:16px;margin:0}
-.modal-content {padding:19px}
-.modal-description {font-size:12px;color:var(--muted);line-height:1.6;margin:0 0 15px}
-.field-label {font-size:11px;font-weight:700;display:block;margin:12px 0 6px}
-.field,.modal textarea,.modal select {
-  width:100%;border:1px solid var(--border);border-radius:9px;
-  padding:11px;background:var(--panel);color:var(--text);font-size:12px;
-}
-.modal textarea {min-height:100px;resize:vertical}
-.modal-actions {display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.primary-button,.secondary-button {
-  border:0;border-radius:9px;padding:10px 14px;font-size:11px;font-weight:700;
-}
-.primary-button {background:var(--navy);color:white}
-.secondary-button {background:var(--panel2);color:var(--text);border:1px solid var(--border)}
-.preview {font-size:11px;color:var(--muted);margin-top:10px;white-space:pre-wrap;overflow-wrap:anywhere}
-.preview img {max-width:100%;max-height:220px;display:block;margin-top:8px;border-radius:10px}
-.output {
-  margin-top:13px;border:1px solid var(--border);border-radius:10px;
-  background:var(--panel2);padding:13px;max-height:320px;overflow:auto;
-  white-space:pre-wrap;line-height:1.6;font-size:12px;
-}
-.map-grid {display:grid;grid-template-columns:1fr 1fr;gap:9px}
-#catesMap {width:100%;height:380px;border-radius:12px;margin-top:12px;z-index:1}
-.map-status {font-size:11px;color:var(--muted);padding-top:10px;line-height:1.5}
-.feedback-area {max-width:820px;width:100%;margin:0 auto 14px}
-.feedback-area textarea {width:100%;min-height:60px;resize:vertical;border:1px solid var(--border);border-radius:9px;background:var(--panel);color:var(--text);padding:10px;font-size:11px}
-.feedback-area button {margin-top:7px}
-.footer {text-align:center;color:var(--muted);font-size:9px;padding:8px 15px 3px;line-height:1.8}
-.footer a {color:var(--muted);text-decoration:none;margin:0 5px}
-.hidden {display:none!important}
-.mobile-backdrop {display:none}
-@media(max-width:760px) {
-  .sidebar {
-    position:fixed;left:0;top:0;bottom:0;
-    transform:translateX(-105%);width:285px;flex-basis:285px;
-    box-shadow:var(--shadow);
-  }
-  .sidebar.open {transform:translateX(0)}
-  .mobile-backdrop.open {display:block;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:15}
-  .mobile-brand {display:flex}
-  .topbar {height:58px;flex-basis:58px;padding:0 12px}
-  .top-subtitle,.assistant-status {display:none}
-  .content {padding:20px 13px 12px}
-  .welcome {margin:auto auto 20px}
-  .suggestions {gap:8px}
-  .suggestion {padding:11px;min-height:72px}
-  .composer-area {padding:8px 10px calc(9px + env(safe-area-inset-bottom))}
-  .composer {padding:8px}
-  .tool {padding:7px;font-size:10px}
-  .send-button {padding:9px 12px}
-  .feedback-area {padding:0 10px}
-}
-@media(max-width:420px) {
-  .suggestions {grid-template-columns:1fr}
-  .suggestion {min-height:auto}
-  .top-right {gap:6px}
-  .icon-button {width:34px;height:34px}
-  .composer-tools {gap:1px}
-  .tool {padding:7px 6px}
-  .map-grid {grid-template-columns:1fr}
-  #catesMap {height:300px}
-}
-</style>
-</head>
-
-<body>
-<div class="app">
-
-<aside class="sidebar" id="sidebar">
-  <div class="brand">
-    <img src="/icon.svg" alt="CATES AI">
-    <div>
-      <div class="brand-name">CATES AI</div>
-      <div class="brand-sub">Your AI Assistant</div>
-    </div>
-  </div>
-
-  <button class="sidebar-new" id="newChat">
-    <span>＋</span> New conversation
-  </button>
-
-  <div class="sidebar-label">Workspace</div>
-
-  <button class="nav-button" id="navChat"><span class="nav-icon">✧</span> AI Assistant</button>
-  <button class="nav-button" id="navDocuments"><span class="nav-icon">▤</span> Documents & files</button>
-  <button class="nav-button" id="navImages"><span class="nav-icon">▧</span> Image studio</button>
-  <button class="nav-button" id="navMaps"><span class="nav-icon">⌖</span> Maps & directions</button>
-  <button class="nav-button" id="navSearch"><span class="nav-icon">⌕</span> Web search</button>
-
-  <div class="sidebar-label">Recent conversations</div>
-  <div class="history-list" id="historyList"></div>
-
-  <div class="sidebar-bottom">
-    <button class="nav-button" id="themeToggle"><span class="nav-icon">◐</span> Appearance</button>
-    <button class="nav-button" id="feedbackNav"><span class="nav-icon">♡</span> Send feedback</button>
-    <div class="profile">
-      <div class="avatar">C</div>
-      <div>
-        <div class="profile-name">CATES AI Guest</div>
-        <div class="profile-plan">Guest workspace</div>
+  <section class="modal" style="max-width:460px">
+    <header class="modal-header">
+      <h2 id="authHeading">Your CATES AI account</h2>
+      <button class="icon-button close-modal" data-close="accountModal">×</button>
+    </header>
+    <div class="modal-content">
+      <p class="modal-description" id="authDescription">Create an account to keep your conversations connected across devices, or sign in to an existing account.</p>
+      <div class="auth-tabs">
+        <button class="auth-tab active" id="showLogin">Sign in</button>
+        <button class="auth-tab" id="showRegister">Create account</button>
       </div>
-    </div>
-  </div>
-</aside>
-
-<div class="mobile-backdrop" id="mobileBackdrop"></div>
-
-<main class="main">
-  <header class="topbar">
-    <div class="top-left">
-      <button class="icon-button" id="menuButton" aria-label="Open menu">☰</button>
-      <div class="mobile-brand"><img src="/icon.svg" alt=""> CATES AI</div>
-      <div>
-        <div class="top-title">AI Assistant</div>
-        <div class="top-subtitle">Your intelligent workspace</div>
-      </div>
-    </div>
-    <div class="top-right">
-      <div class="assistant-status"><span class="status-dot"></span> AI services</div>
-      <button class="icon-button" id="topNewChat" title="New conversation">＋</button>
-      <button class="icon-button" id="topTheme" title="Toggle appearance">◐</button>
-    </div>
-  </header>
-
-  <section class="content" id="content">
-    <div class="welcome" id="welcome">
-      <img class="welcome-logo" src="/icon.svg" alt="CATES AI">
-      <h1>What can I help you <span class="gradient">achieve?</span></h1>
-      <p>Your intelligent partner for discovering opportunities, growing businesses, learning new skills, conducting research and making better decisions.</p>
-
-      <div class="suggestions">
-        <button class="suggestion" data-prompt="Help me find suitable career opportunities and prepare a professional application.">
-          <strong>✦ Career & opportunities</strong>
-          <span>Explore jobs, improve your CV and prepare for interviews.</span>
-        </button>
-        <button class="suggestion" data-prompt="Help me develop a practical business idea and business plan.">
-          <strong>◈ Business & entrepreneurship</strong>
-          <span>Build business plans, marketing strategies and ideas.</span>
-        </button>
-        <button class="suggestion" data-prompt="Explain a difficult topic step by step and give me practical examples.">
-          <strong>⌘ Learning & research</strong>
-          <span>Understand concepts, study and organise research.</span>
-        </button>
-        <button class="suggestion" data-prompt="Help me organise my goals and create a practical productivity plan.">
-          <strong>✧ Productivity & planning</strong>
-          <span>Plan projects, organise tasks and solve problems.</span>
-        </button>
-      </div>
-    </div>
-
-    <div class="messages" id="messages"></div>
-  </section>
-
-  <section class="composer-area">
-    <div class="composer-inner">
-      <div class="composer">
-        <textarea id="message" rows="1" maxlength="4000" placeholder="Message CATES AI..."></textarea>
-        <div class="composer-bottom">
-          <div class="composer-tools">
-            <button class="tool" id="attachButton">＋ Attach</button>
-            <button class="tool" id="voiceButton">🎙 Voice</button>
-            <button class="tool" id="searchButton">⌕ Search</button>
-            <button class="tool" id="imageButton">▧ Image</button>
-          </div>
-          <button class="send-button" id="send">Send ↑</button>
+      <div id="authGuestNotice" class="auth-note">You can continue using CATES AI as a guest without registering.</div>
+      <div id="authFormFields">
+        <label class="field-label" for="authName" id="authNameLabel">Full name</label>
+        <input class="field hidden" id="authName" maxlength="100" autocomplete="name" placeholder="Your full name">
+        <label class="field-label" for="authEmail">Email address</label>
+        <input class="field" id="authEmail" type="email" maxlength="254" autocomplete="email" placeholder="you@example.com">
+        <label class="field-label" for="authPassword">Password</label>
+        <input class="field" id="authPassword" type="password" minlength="10" maxlength="128" autocomplete="current-password" placeholder="At least 10 characters">
+        <div id="authCountryWrap" class="hidden">
+          <label class="field-label" for="authCountry">Country</label>
+          <input class="field" id="authCountry" maxlength="80" autocomplete="country-name" placeholder="Your country">
+        </div>
+        <div class="auth-error" id="authError" role="alert"></div>
+        <div class="modal-actions">
+          <button class="primary-button" id="authSubmit">Sign in</button>
+          <button class="secondary-button" id="continueGuest">Continue as guest</button>
         </div>
       </div>
-      <div class="status-line" id="status" role="status"></div>
-      <div class="composer-hint">CATES AI can make mistakes. Verify important information.</div>
+      <div id="authSignedInPanel" class="hidden">
+        <p class="auth-note">You are signed in. Your conversations are associated with this account.</p>
+        <button class="secondary-button" id="authLogout">Sign out</button>
+      </div>
+      <p class="auth-note">Guest access remains available. Your password is stored as a salted PBKDF2 hash, never as plain text.</p>
     </div>
   </section>
-
-  <div class="feedback-area hidden" id="feedbackArea">
-    <textarea id="feedbackMessage" maxlength="2000" placeholder="Share feedback or suggestions..."></textarea>
-    <button class="primary-button" id="submitFeedback">Submit feedback</button>
-    <div class="status-line" id="feedbackStatus"></div>
-  </div>
-
-  <footer class="footer">
-    Created and developed by John Phiri ·
-    <a href="/about">About</a>
-    <a href="/privacy">Privacy</a>
-    <a href="/terms">Terms</a>
-    <a href="/contact">Contact</a>
-  </footer>
-</main>
 </div>
 
 <!-- DOCUMENT WORKSPACE -->
@@ -1153,23 +1245,139 @@ let routeLayer = null;
 let originMarker = null;
 let destinationMarker = null;
 
-function setStatus(text) {
-  statusText.textContent = text || "";
+// ==================================================
+// ACCOUNT SESSION / AUTH UI
+// ==================================================
+
+let currentAccount = null;
+let authMode = "login";
+
+function setAuthMode(mode) {
+  authMode = mode;
+  const registering = mode === "register";
+  $("showLogin").classList.toggle("active", !registering);
+  $("showRegister").classList.toggle("active", registering);
+  $("authName").classList.toggle("hidden", !registering);
+  $("authNameLabel").classList.toggle("hidden", !registering);
+  $("authCountryWrap").classList.toggle("hidden", !registering);
+  $("authPassword").autocomplete = registering ? "new-password" : "current-password";
+  $("authHeading").textContent = registering ? "Create your CATES AI account" : "Sign in to CATES AI";
+  $("authDescription").textContent = registering
+    ? "Create a free account to keep your conversations connected across devices."
+    : "Sign in to continue with your saved conversations. Guest access is also available.";
+  $("authSubmit").textContent = registering ? "Create account" : "Sign in";
+  $("authError").textContent = "";
 }
 
-function getOrCreateId(key) {
-  let id = localStorage.getItem(key);
-
-  if (!id || !/^[0-9a-f-]{36}$/i.test(id)) {
-    id = crypto.randomUUID();
-    localStorage.setItem(key, id);
+function updateAccountUI() {
+  const name = currentAccount && currentAccount.fullName ? currentAccount.fullName : "CATES AI Guest";
+  const plan = currentAccount ? ((currentAccount.accountType || "free").toUpperCase() + " account") : "Guest workspace";
+  document.querySelector(".profile-name").textContent = name;
+  document.querySelector(".profile-plan").textContent = plan;
+  document.querySelector(".avatar").textContent = currentAccount ? name.trim().charAt(0).toUpperCase() : "C";
+  $("accountButton").textContent = currentAccount ? "My account" : "Sign in";
+  $("authFormFields").classList.toggle("hidden", Boolean(currentAccount));
+  $("authSignedInPanel").classList.toggle("hidden", !currentAccount);
+  $("authGuestNotice").classList.toggle("hidden", Boolean(currentAccount));
+  if (currentAccount) {
+    $("authHeading").textContent = "Your CATES AI account";
+    $("authDescription").textContent = currentAccount.email + " · " + (currentAccount.accountType || "free") + " account";
+  } else {
+    setAuthMode("login");
   }
-
-  return id;
 }
 
-const sessionId = getOrCreateId("cates_session_id");
-let conversationId = getOrCreateId("cates_conversation_id");
+async function refreshAccount() {
+  try {
+    const response = await fetch("/api/auth/me", { cache: "no-store", credentials: "same-origin" });
+    const data = await response.json();
+    currentAccount = response.ok ? (data.account || null) : null;
+  } catch (error) {
+    console.error("Account status error:", error);
+    currentAccount = null;
+  }
+  updateAccountUI();
+  if (typeof renderConversationList === "function") renderConversationList();
+}
+
+$("accountButton").addEventListener("click", () => {
+  updateAccountUI();
+  openModal("accountModal");
+});
+$("showLogin").addEventListener("click", () => setAuthMode("login"));
+$("showRegister").addEventListener("click", () => setAuthMode("register"));
+$("continueGuest").addEventListener("click", () => closeModal("accountModal"));
+
+$("authSubmit").addEventListener("click", async () => {
+  const payload = {
+    email: $("authEmail").value.trim(),
+    password: $("authPassword").value,
+    guestSessionId: sessionId
+  };
+  if (authMode === "register") {
+    payload.fullName = $("authName").value.trim();
+    payload.country = $("authCountry").value.trim() || "Unknown";
+  }
+  const endpoint = authMode === "register" ? "/api/auth/register" : "/api/auth/login";
+  const button = $("authSubmit");
+  button.disabled = true;
+  button.textContent = authMode === "register" ? "Creating account..." : "Signing in...";
+  $("authError").textContent = "";
+  try {
+    const response = await fetch(endpoint, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Authentication failed.");
+    if (data.account) {
+      try {
+        const guestItems = JSON.parse(localStorage.getItem("cates_recent_conversations") || "[]");
+        const accountKey = "cates_recent_conversations_account_" + data.account.id;
+        const existingItems = JSON.parse(localStorage.getItem(accountKey) || "[]");
+        const merged = [...existingItems];
+        for (const item of guestItems) {
+          if (!merged.some(existing => existing.id === item.id)) merged.push(item);
+        }
+        localStorage.setItem(accountKey, JSON.stringify(merged.slice(0, 25)));
+      } catch (storageError) {
+        console.warn("Could not migrate local conversation shortcuts:", storageError);
+      }
+    }
+    currentAccount = data.account || null;
+    updateAccountUI();
+    renderConversationList();
+    closeModal("accountModal");
+    setStatus("Signed in successfully. Your conversations are connected to your account.");
+    await loadHistory();
+  } catch (error) {
+    $("authError").textContent = error.message;
+  } finally {
+    button.disabled = false;
+    button.textContent = authMode === "register" ? "Create account" : "Sign in";
+  }
+});
+
+$("authLogout").addEventListener("click", async () => {
+  const button = $("authLogout");
+  button.disabled = true;
+  try {
+    await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
+    currentAccount = null;
+    updateAccountUI();
+    renderConversationList();
+    closeModal("accountModal");
+    startNewChat();
+    setStatus("You have signed out. You can continue as a guest.");
+  } catch (error) {
+    $("authError").textContent = "Could not sign out. Please try again.";
+  } finally {
+    button.disabled = false;
+  }
+});
+});
 
 // ==================================================
 // THEME
@@ -1253,9 +1461,15 @@ $("feedbackNav").addEventListener("click", () => {
 // LOCAL RECENT CONVERSATION SHORTCUTS
 // ==================================================
 
+function getConversationStorageKey() {
+  return currentAccount
+    ? "cates_recent_conversations_account_" + currentAccount.id
+    : "cates_recent_conversations";
+}
+
 function getLocalConversations() {
   try {
-    return JSON.parse(localStorage.getItem("cates_recent_conversations") || "[]");
+    return JSON.parse(localStorage.getItem(getConversationStorageKey()) || "[]");
   } catch {
     return [];
   }
@@ -1271,7 +1485,7 @@ function saveLocalConversation(id, title) {
   });
 
   items = items.slice(0, 25);
-  localStorage.setItem("cates_recent_conversations", JSON.stringify(items));
+  localStorage.setItem(getConversationStorageKey(), JSON.stringify(items));
   renderConversationList();
 }
 
@@ -1512,7 +1726,7 @@ async function loadHistory() {
     const response = await fetch(
       "/api/history?sessionId=" + encodeURIComponent(sessionId) +
       "&conversationId=" + encodeURIComponent(conversationId),
-      { cache: "no-store" }
+      { cache: "no-store", credentials: "same-origin" }
     );
 
     const data = await response.json();
@@ -1619,6 +1833,7 @@ async function sendMessage() {
 
     const response = await fetch("/api/chat", {
       method: "POST",
+      credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         message,
@@ -2059,7 +2274,6 @@ async function redesignUploadedImage() {
 
   setStatus("Your new image variation is ready.");
 }
-
 $("understandFile").addEventListener("click", async () => {
   try {
     await understandWorkspaceFile();
@@ -2360,7 +2574,6 @@ async function toggleRecording() {
     setStatus("Microphone access failed: " + error.message);
   }
 }
-
 // ==================================================
 // TEXT TO SPEECH
 // ==================================================
@@ -2563,6 +2776,10 @@ async function handleApi(request, env, url) {
   }
 
   const supportedMethods = {
+    "/api/auth/me": "GET",
+    "/api/auth/register": "POST",
+    "/api/auth/login": "POST",
+    "/api/auth/logout": "POST",
     "/api/history": "GET",
     "/api/search": "GET",
     "/api/chat": "POST",
@@ -2595,21 +2812,117 @@ async function handleApi(request, env, url) {
   if (limited) return limited;
 
   // ----------------------------------------------------------
+  // AUTHENTICATION
+  // ----------------------------------------------------------
+
+  if (path === "/api/auth/me") {
+    const account = await getAuthenticatedAccount(request, env.DB);
+    return json({ authenticated: Boolean(account), account: account ? authProfile(account) : null });
+  }
+
+  if (path === "/api/auth/register") {
+    const body = await readJson(request, 6000);
+    const fullName = cleanText(body.fullName, 100);
+    const email = cleanText(body.email, 254).toLowerCase();
+    const password = typeof body.password === "string" ? body.password : "";
+    const country = cleanText(body.country, 80) || "Unknown";
+    const guestSessionId = validId(body.guestSessionId) ? body.guestSessionId : null;
+
+    if (fullName.length < 2) return jsonError("Please enter your full name.");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return jsonError("Enter a valid email address.");
+    if (password.length < 10 || password.length > 128) return jsonError("Your password must be between 10 and 128 characters.");
+
+    const existing = await env.DB.prepare(`
+      SELECT id FROM cates_auth_v2_accounts WHERE email = ? COLLATE NOCASE LIMIT 1
+    `).bind(email).first();
+    if (existing) return jsonError("An account with this email already exists. Please sign in.", 409);
+
+    const userId = makeId();
+    const accountId = makeId();
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const passwordHash = await derivePassword(password, salt);
+
+    try {
+      await env.DB.batch([
+        env.DB.prepare(`
+          INSERT INTO cates_users (id, email, full_name, country) VALUES (?, ?, ?, ?)
+        `).bind(userId, email, fullName, country),
+        env.DB.prepare(`
+          INSERT INTO cates_auth_v2_accounts
+            (id, user_id, full_name, email, password_hash, password_salt, account_type, country)
+          VALUES (?, ?, ?, ?, ?, ?, 'free', ?)
+        `).bind(accountId, userId, fullName, email, bytesToBase64Url(passwordHash), bytesToBase64Url(salt), country)
+      ]);
+    } catch (error) {
+      console.error("ACCOUNT REGISTER ERROR:", error);
+      return jsonError("The account could not be created. The email may already be registered.", 409);
+    }
+
+    await migrateGuestConversations(env.DB, guestSessionId, userId);
+    const token = await createAuthSession(env.DB, accountId);
+    const account = { user_id: userId, full_name: fullName, email, account_type: "free", country };
+    return json({ success: true, account: authProfile(account) }, 201, { "Set-Cookie": authCookie(token) });
+  }
+
+  if (path === "/api/auth/login") {
+    const body = await readJson(request, 6000);
+    const email = cleanText(body.email, 254).toLowerCase();
+    const password = typeof body.password === "string" ? body.password : "";
+    const guestSessionId = validId(body.guestSessionId) ? body.guestSessionId : null;
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !password || password.length > 128) {
+      return jsonError("Enter your email address and a valid password.");
+    }
+    const account = await env.DB.prepare(`
+      SELECT id, user_id, full_name, email, password_hash, password_salt, account_type, country
+      FROM cates_auth_v2_accounts WHERE email = ? COLLATE NOCASE LIMIT 1
+    `).bind(email).first();
+
+    if (!account) return jsonError("Incorrect email or password.", 401);
+
+    let passwordMatches = false;
+    try {
+      const expected = base64UrlToBytes(account.password_hash);
+      const salt = base64UrlToBytes(account.password_salt);
+      const actual = await derivePassword(password, salt);
+      passwordMatches = constantTimeEqual(actual, expected);
+    } catch (error) {
+      console.error("PASSWORD VERIFY ERROR:", error);
+    }
+    if (!passwordMatches) return jsonError("Incorrect email or password.", 401);
+
+    await migrateGuestConversations(env.DB, guestSessionId, account.user_id);
+    const token = await createAuthSession(env.DB, account.id);
+    return json({ success: true, account: authProfile(account) }, 200, { "Set-Cookie": authCookie(token) });
+  }
+
+  if (path === "/api/auth/logout") {
+    const token = getCookie(request, AUTH_COOKIE);
+    if (token) {
+      const tokenHash = await hashValue(token);
+      await env.DB.prepare(`DELETE FROM cates_auth_v2_sessions WHERE token_hash = ?`).bind(tokenHash).run();
+    }
+    return json({ success: true }, 200, { "Set-Cookie": authCookie("", 0) });
+  }
+
+  // ----------------------------------------------------------
   // HISTORY
   // ----------------------------------------------------------
 
   if (path === "/api/history") {
-    const sessionId = url.searchParams.get("sessionId");
+    const guestSessionId = url.searchParams.get("sessionId");
     const conversationId = url.searchParams.get("conversationId");
+    const authenticated = await getAuthenticatedAccount(request, env.DB);
+    const ownerId = authenticated ? authenticated.user_id : guestSessionId;
 
-    if (!validId(sessionId) || !validId(conversationId)) {
+    if (!validId(ownerId) || !validId(conversationId)) {
       return jsonError("Invalid session or conversation ID.");
     }
 
     const conversation = await env.DB.prepare(`
       SELECT id FROM cates_conversations
       WHERE id = ? AND user_id = ?
-    `).bind(conversationId, sessionId).first();
+    `).bind(conversationId, ownerId).first();
 
     if (!conversation) return json({ messages: [] });
 
@@ -2636,25 +2949,29 @@ async function handleApi(request, env, url) {
     const body = await readJson(request, 25000);
 
     const message = cleanText(body.message, 4000);
-    const sessionId = body.sessionId;
+    const guestSessionId = body.sessionId;
     const conversationId = body.conversationId;
+    const authenticated = await getAuthenticatedAccount(request, env.DB);
+    const ownerId = authenticated ? authenticated.user_id : guestSessionId;
 
     if (!message) return jsonError("Please enter a message.");
 
-    if (!validId(sessionId) || !validId(conversationId)) {
+    if (!validId(ownerId) || !validId(conversationId)) {
       return jsonError("Invalid session or conversation ID.");
     }
 
-    await env.DB.prepare(`
-      INSERT OR IGNORE INTO cates_users
-        (id, email, full_name, country)
-      VALUES (?, ?, ?, ?)
-    `).bind(
-      sessionId,
-      sessionId + "@guest.cates.local",
-      "Guest",
-      "Unknown"
-    ).run();
+    if (!authenticated) {
+      await env.DB.prepare(`
+        INSERT OR IGNORE INTO cates_users
+          (id, email, full_name, country)
+        VALUES (?, ?, ?, ?)
+      `).bind(
+        ownerId,
+        ownerId + "@guest.cates.local",
+        "Guest",
+        "Unknown"
+      ).run();
+    }
 
     await env.DB.prepare(`
       INSERT OR IGNORE INTO cates_conversations
@@ -2662,14 +2979,14 @@ async function handleApi(request, env, url) {
       VALUES (?, ?, ?)
     `).bind(
       conversationId,
-      sessionId,
+      ownerId,
       message.substring(0, 80)
     ).run();
 
     const conversation = await env.DB.prepare(`
       SELECT id FROM cates_conversations
       WHERE id = ? AND user_id = ?
-    `).bind(conversationId, sessionId).first();
+    `).bind(conversationId, ownerId).first();
 
     if (!conversation) {
       return jsonError(
@@ -2854,7 +3171,6 @@ async function handleApi(request, env, url) {
     ) {
       return jsonError("Upload a valid PNG, JPEG or WebP image under 8 MB.");
     }
-
     const prompt = cleanText(body.instruction, 2000) ||
       "Describe this image accurately.";
 
@@ -3155,7 +3471,6 @@ async function handleApi(request, env, url) {
 // ============================================================
 // MAIN WORKER
 // ============================================================
-
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
