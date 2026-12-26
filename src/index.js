@@ -1,3 +1,31 @@
+
+// ============================================================
+// CATES AI — COMPLETE CLOUDFLARE WORKER
+// Created and maintained by John Phiri
+//
+// Complete replacement version.
+// Redesigned responsive interface + existing AI backend.
+//
+// PRESERVED:
+// - Cloudflare Workers AI chat
+// - D1 conversation history
+// - Brave web search
+// - AI image generation
+// - Image understanding and redesign
+// - PDF, DOCX and TXT workspace
+// - Voice transcription and text-to-speech
+// - Interactive maps and driving routes
+// - Feedback
+// - SEO pages, sitemap, robots and PWA
+//
+// IMPORTANT:
+// - Existing D1 database is preserved.
+// - No existing tables are dropped.
+// - Existing cates_auth_accounts and cates_auth_sessions are left untouched.
+// - Authentication uses isolated v2 tables to avoid schema collisions.
+// - No destructive database migrations.
+// ============================================================
+
 const CHAT_MODEL = "@cf/zai-org/glm-4.7-flash";
 const IMAGE_MODEL = "@cf/black-forest-labs/flux-1-schnell";
 const VISION_MODEL = "@cf/meta/llama-3.2-11b-vision-instruct";
@@ -469,204 +497,6 @@ function constantTimeEqual(a, b) {
   for (let i = 0; i < a.length; i++) difference |= a[i] ^ b[i];
   return difference === 0;
 }
-    throw new HttpError("Invalid JSON request body.");
-  }
-
-  if (!body || typeof body !== "object" || Array.isArray(body)) {
-    throw new HttpError("Invalid request data.");
-  }
-
-  return body;
-}
-
-async function readFormData(request, maxBytes) {
-  const bytes = await readLimitedBody(request, maxBytes);
-
-  try {
-    const copy = new Request(request.url, {
-      method: "POST",
-      headers: request.headers,
-      body: bytes
-    });
-
-    return await copy.formData();
-  } catch {
-    throw new HttpError("Invalid multipart form data.");
-  }
-}
-
-// ============================================================
-// DATABASE
-// ============================================================
-
-async function initialiseDatabase(db) {
-  await db.batch([
-    db.prepare(`
-      CREATE TABLE IF NOT EXISTS cates_users (
-        id TEXT PRIMARY KEY,
-        email TEXT,
-        full_name TEXT DEFAULT 'Guest',
-        country TEXT DEFAULT 'Unknown',
-        created_at TEXT DEFAULT CURRENT_TIMESTAMP
-      )
-    `),
-
-    db.prepare(`
-      CREATE TABLE IF NOT EXISTS cates_conversations (
-        id TEXT PRIMARY KEY,
-        user_id TEXT NOT NULL,
-        title TEXT,
-        created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-        updated_at TEXT DEFAULT CURRENT_TIMESTAMP
-      )
-    `),
-
-    db.prepare(`
-      CREATE TABLE IF NOT EXISTS cates_messages (
-        id TEXT PRIMARY KEY,
-        conversation_id TEXT NOT NULL,
-        role TEXT NOT NULL,
-        content TEXT NOT NULL,
-        created_at TEXT DEFAULT CURRENT_TIMESTAMP
-      )
-    `),
-
-    db.prepare(`
-      CREATE TABLE IF NOT EXISTS cates_feedback (
-        id TEXT PRIMARY KEY,
-        session_id TEXT,
-        message TEXT NOT NULL,
-        created_at TEXT DEFAULT CURRENT_TIMESTAMP
-      )
-    `),
-
-    db.prepare(`
-      CREATE TABLE IF NOT EXISTS cates_rate_limits (
-        rate_key TEXT PRIMARY KEY,
-        window_start INTEGER NOT NULL,
-        request_count INTEGER NOT NULL DEFAULT 0,
-        expires_at INTEGER NOT NULL
-      )
-    `),
-
-    // Authentication v2 tables are additive. Earlier authentication tables
-    // are retained untouched to avoid assuming their existing column layout.
-    db.prepare(`
-      CREATE TABLE IF NOT EXISTS cates_auth_v2_accounts (
-        id TEXT PRIMARY KEY,
-        user_id TEXT,
-        full_name TEXT NOT NULL,
-        email TEXT NOT NULL UNIQUE COLLATE NOCASE,
-        password_hash TEXT NOT NULL,
-        password_salt TEXT NOT NULL,
-        account_type TEXT NOT NULL DEFAULT 'free',
-        country TEXT DEFAULT 'Unknown',
-        email_verified INTEGER NOT NULL DEFAULT 0,
-        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-      )
-    `),
-
-    db.prepare(`
-      CREATE TABLE IF NOT EXISTS cates_auth_v2_sessions (
-        id TEXT PRIMARY KEY,
-        account_id TEXT,
-        token_hash TEXT NOT NULL UNIQUE,
-        session_type TEXT NOT NULL DEFAULT 'user',
-        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        expires_at TEXT NOT NULL,
-        last_seen TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        FOREIGN KEY (account_id) REFERENCES cates_auth_v2_accounts(id) ON DELETE CASCADE
-      )
-    `),
-
-    db.prepare(`
-      CREATE INDEX IF NOT EXISTS cates_messages_conversation_idx
-      ON cates_messages(conversation_id, created_at)
-    `),
-
-    db.prepare(`
-      CREATE INDEX IF NOT EXISTS cates_conversations_user_idx
-      ON cates_conversations(user_id, updated_at)
-    `),
-
-    db.prepare(`
-      CREATE INDEX IF NOT EXISTS cates_rate_limits_expiry_idx
-      ON cates_rate_limits(expires_at)
-    `)
-}
-
-// ============================================================
-// RATE LIMITING
-// ============================================================
-
-async function hashValue(value) {
-  const bytes = new TextEncoder().encode(value);
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
-
-  return Array.from(new Uint8Array(digest))
-    .map(byte => byte.toString(16).padStart(2, "0"))
-    .join("");
-}
-
-// ============================================================
-// AUTHENTICATION — PBKDF2 + opaque server-side sessions
-// ============================================================
-
-const AUTH_COOKIE = "cates_session";
-const AUTH_SESSION_DAYS = 30;
-const PBKDF2_ITERATIONS = 310000;
-
-function bytesToBase64Url(bytes) {
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
-}
-
-function base64UrlToBytes(value) {
-  const normal = value.replace(/-/g, "+").replace(/_/g, "/");
-  const padded = normal + "=".repeat((4 - normal.length % 4) % 4);
-  return Uint8Array.from(atob(padded), character => character.charCodeAt(0));
-}
-
-function randomToken(bytes = 32) {
-  const data = new Uint8Array(bytes);
-  crypto.getRandomValues(data);
-  return bytesToBase64Url(data);
-}
-
-function getCookie(request, name) {
-  const cookieHeader = request.headers.get("Cookie") || "";
-  for (const part of cookieHeader.split(";")) {
-    const index = part.indexOf("=");
-    if (index < 0) continue;
-    if (part.slice(0, index).trim() === name) {
-      return part.slice(index + 1).trim();
-    }
-  }
-  return "";
-}
-
-function authCookie(token, maxAge = AUTH_SESSION_DAYS * 86400) {
-  return `${AUTH_COOKIE}=${token}; Path=/; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Lax`;
-}
-
-async function derivePassword(password, salt) {
-  const key = await crypto.subtle.importKey(
-    "raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]
-  );
-  const bits = await crypto.subtle.deriveBits({
-    name: "PBKDF2", hash: "SHA-256", salt, iterations: PBKDF2_ITERATIONS
-  }, key, 256);
-  return new Uint8Array(bits);
-}
-
-function constantTimeEqual(a, b) {
-  if (a.length !== b.length) return false;
-  let difference = 0;
-  for (let i = 0; i < a.length; i++) difference |= a[i] ^ b[i];
-  return difference === 0;
-}
 
 async function createAuthSession(db, accountId) {
   const token = randomToken(32);
@@ -768,6 +598,8 @@ async function enforceRateLimit(request, env, path) {
 
   const row = await env.DB.prepare(`
     SELECT request_count FROM cates_rate_limits WHERE rate_key = ?
+  `).bind(rateKey).first();
+
   if (Number(row && row.request_count || 0) > limit) {
     const retryAfter = Math.max(
       1,
@@ -1066,6 +898,306 @@ a {color:var(--teal)}
   filter:drop-shadow(0 8px 14px rgba(13,148,136,.15));
 }
 .welcome h1 {
+  font-size:clamp(26px,4vw,39px);
+  letter-spacing:-1.3px;
+  margin:0 0 12px;
+  color:var(--text);
+}
+.gradient {
+  background:linear-gradient(95deg,#65a30d,#0d9488);
+  color:transparent;background-clip:text;-webkit-background-clip:text;
+}
+.welcome p {
+  color:var(--muted);font-size:14px;line-height:1.7;
+  max-width:550px;margin:0 auto;
+}
+.suggestions {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:11px;width:min(680px,100%);margin:22px auto 0;
+}
+.suggestion {
+  border:1px solid var(--border);background:var(--panel);
+  border-radius:13px;padding:14px;text-align:left;
+  color:var(--text);min-height:78px;transition:.18s;
+}
+.suggestion:hover {border-color:#8bc34a;transform:translateY(-2px)}
+.suggestion strong {font-size:12px;display:block;margin-bottom:6px}
+.suggestion span {font-size:11px;color:var(--muted);line-height:1.5}
+.messages {
+  width:min(820px,100%);
+  margin:0 auto;
+  display:flex;flex-direction:column;gap:18px;
+}
+.message-row {display:flex;gap:11px;align-items:flex-start;max-width:100%}
+.message-row.user-row {justify-content:flex-end}
+.message-avatar {
+  flex:0 0 31px;width:31px;height:31px;border-radius:10px;
+  display:grid;place-items:center;background:var(--navy);color:white;
+  font-size:11px;font-weight:800;
+}
+.user-row .message-avatar {display:none}
+.message-body {max-width:min(720px,90%);min-width:0}
+.message-name {font-size:10px;color:var(--muted);margin:0 0 6px 2px;font-weight:700}
+.bubble {
+  padding:13px 16px;border-radius:14px;
+  font-size:13px;line-height:1.75;white-space:pre-wrap;
+  overflow-wrap:anywhere;
+}
+.bot-row .bubble {background:var(--panel);border:1px solid var(--border);border-top-left-radius:4px}
+.user-row .bubble {background:#e6f3e8;color:#234a35;border-top-right-radius:4px}
+[data-theme="dark"] .user-row .bubble {background:#234b3b;color:#e9fff1}
+.message-actions {display:flex;gap:6px;margin-top:7px}
+.message-action {
+  border:1px solid var(--border);background:var(--panel);
+  color:var(--muted);border-radius:7px;padding:5px 8px;font-size:10px;
+}
+.message-action:hover {color:var(--teal)}
+.message-image {max-width:100%;width:min(520px,100%);border-radius:12px;margin-top:10px;display:block}
+.message-links {margin-top:9px}
+.source-card {padding:10px;border:1px solid var(--border);border-radius:9px;margin-top:8px;background:var(--panel)}
+.source-card a {font-size:12px;font-weight:700;text-decoration:none}
+.source-card p {font-size:11px;line-height:1.5;color:var(--muted);margin:5px 0 0}
+.typing {display:flex;gap:5px;padding:12px}
+.typing i {width:6px;height:6px;border-radius:50%;background:#0d9488;animation:pulse 1s infinite}
+.typing i:nth-child(2){animation-delay:.15s}
+.typing i:nth-child(3){animation-delay:.3s}
+@keyframes pulse {0%,70%,100%{opacity:.3;transform:translateY(0)}35%{opacity:1;transform:translateY(-4px)}}
+.composer-area {
+  flex:0 0 auto;padding:10px 20px 14px;
+  background:linear-gradient(transparent,var(--bg) 16%);
+}
+.composer-inner {width:min(820px,100%);margin:auto}
+.composer {
+  border:1px solid var(--border);border-radius:17px;
+  background:var(--panel);box-shadow:0 7px 25px rgba(16,38,56,.06);
+  padding:10px 11px 9px;
+}
+.composer textarea {
+  display:block;width:100%;min-height:48px;max-height:170px;
+  resize:none;border:0;outline:0;background:transparent;
+  color:var(--text);font-size:14px;line-height:1.6;padding:8px 7px;
+}
+.composer textarea::placeholder {color:var(--muted)}
+.composer-bottom {display:flex;align-items:center;justify-content:space-between;gap:10px}
+.composer-tools {display:flex;gap:6px;flex-wrap:wrap}
+.tool {
+  border:0;background:transparent;color:var(--muted);
+  border-radius:8px;padding:8px 9px;font-size:11px;
+}
+.tool:hover {background:var(--panel2);color:var(--teal)}
+.send-button {
+  border:0;border-radius:10px;background:var(--navy);
+  color:white;font-weight:700;padding:10px 16px;font-size:12px;
+}
+.send-button:hover {background:#1b465b}
+.composer-hint {text-align:center;color:var(--muted);font-size:9px;padding-top:9px}
+.status-line {font-size:10px;color:var(--teal);min-height:15px;padding:4px 5px}
+.overlay {
+  position:fixed;inset:0;background:rgba(5,17,25,.52);
+  z-index:40;display:none;align-items:center;justify-content:center;padding:15px;
+}
+.overlay.open {display:flex}
+.modal {
+  width:min(850px,100%);max-height:90dvh;overflow:auto;
+  background:var(--panel);border:1px solid var(--border);
+  border-radius:17px;box-shadow:var(--shadow);
+}
+.modal-header {
+  display:flex;justify-content:space-between;align-items:center;
+  padding:17px 19px;border-bottom:1px solid var(--border);
+}
+.modal-header h2 {font-size:16px;margin:0}
+.modal-content {padding:19px}
+.modal-description {font-size:12px;color:var(--muted);line-height:1.6;margin:0 0 15px}
+.field-label {font-size:11px;font-weight:700;display:block;margin:12px 0 6px}
+.field,.modal textarea,.modal select {
+  width:100%;border:1px solid var(--border);border-radius:9px;
+  padding:11px;background:var(--panel);color:var(--text);font-size:12px;
+}
+.modal textarea {min-height:100px;resize:vertical}
+.modal-actions {display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.primary-button,.secondary-button {
+  border:0;border-radius:9px;padding:10px 14px;font-size:11px;font-weight:700;
+}
+.primary-button {background:var(--navy);color:white}
+.secondary-button {background:var(--panel2);color:var(--text);border:1px solid var(--border)}
+.preview {font-size:11px;color:var(--muted);margin-top:10px;white-space:pre-wrap;overflow-wrap:anywhere}
+.preview img {max-width:100%;max-height:220px;display:block;margin-top:8px;border-radius:10px}
+.output {
+  margin-top:13px;border:1px solid var(--border);border-radius:10px;
+  background:var(--panel2);padding:13px;max-height:320px;overflow:auto;
+  white-space:pre-wrap;line-height:1.6;font-size:12px;
+}
+.map-grid {display:grid;grid-template-columns:1fr 1fr;gap:9px}
+#catesMap {width:100%;height:380px;border-radius:12px;margin-top:12px;z-index:1}
+.map-status {font-size:11px;color:var(--muted);padding-top:10px;line-height:1.5}
+.feedback-area {max-width:820px;width:100%;margin:0 auto 14px}
+.feedback-area textarea {width:100%;min-height:60px;resize:vertical;border:1px solid var(--border);border-radius:9px;background:var(--panel);color:var(--text);padding:10px;font-size:11px}
+.feedback-area button {margin-top:7px}
+.footer {text-align:center;color:var(--muted);font-size:9px;padding:8px 15px 3px;line-height:1.8}
+.footer a {color:var(--muted);text-decoration:none;margin:0 5px}
+.hidden {display:none!important}
+.mobile-backdrop {display:none}
+@media(max-width:760px) {
+  .sidebar {
+    position:fixed;left:0;top:0;bottom:0;
+    transform:translateX(-105%);width:285px;flex-basis:285px;
+    box-shadow:var(--shadow);
+  }
+  .sidebar.open {transform:translateX(0)}
+  .mobile-backdrop.open {display:block;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:15}
+  .mobile-brand {display:flex}
+  .topbar {height:58px;flex-basis:58px;padding:0 12px}
+  .top-subtitle,.assistant-status {display:none}
+  .content {padding:20px 13px 12px}
+  .welcome {margin:auto auto 20px}
+  .suggestions {gap:8px}
+  .suggestion {padding:11px;min-height:72px}
+  .composer-area {padding:8px 10px calc(9px + env(safe-area-inset-bottom))}
+  .composer {padding:8px}
+  .tool {padding:7px;font-size:10px}
+  .send-button {padding:9px 12px}
+  .feedback-area {padding:0 10px}
+}
+@media(max-width:420px) {
+  .suggestions {grid-template-columns:1fr}
+  .suggestion {min-height:auto}
+  .top-right {gap:6px}
+  .icon-button {width:34px;height:34px}
+  .composer-tools {gap:1px}
+  .tool {padding:7px 6px}
+  .map-grid {grid-template-columns:1fr}
+  #catesMap {height:300px}
+}
+</style>
+</head>
+
+<body>
+<div class="app">
+
+<aside class="sidebar" id="sidebar">
+  <div class="brand">
+    <img src="/icon.svg" alt="CATES AI">
+    <div>
+      <div class="brand-name">CATES AI</div>
+      <div class="brand-sub">Your AI Assistant</div>
+    </div>
+  </div>
+
+  <button class="sidebar-new" id="newChat">
+    <span>＋</span> New conversation
+  </button>
+
+  <div class="sidebar-label">Workspace</div>
+
+  <button class="nav-button" id="navChat"><span class="nav-icon">✧</span> AI Assistant</button>
+  <button class="nav-button" id="navDocuments"><span class="nav-icon">▤</span> Documents & files</button>
+  <button class="nav-button" id="navImages"><span class="nav-icon">▧</span> Image studio</button>
+  <button class="nav-button" id="navMaps"><span class="nav-icon">⌖</span> Maps & directions</button>
+  <button class="nav-button" id="navSearch"><span class="nav-icon">⌕</span> Web search</button>
+
+  <div class="sidebar-label">Recent conversations</div>
+  <div class="history-list" id="historyList"></div>
+
+  <div class="sidebar-bottom">
+    <button class="nav-button" id="themeToggle"><span class="nav-icon">◐</span> Appearance</button>
+    <button class="nav-button" id="feedbackNav"><span class="nav-icon">♡</span> Send feedback</button>
+    <div class="profile">
+      <div class="avatar">C</div>
+      <div>
+        <div class="profile-name">CATES AI Guest</div>
+        <div class="profile-plan">Guest workspace</div>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<div class="mobile-backdrop" id="mobileBackdrop"></div>
+
+<main class="main">
+  <header class="topbar">
+    <div class="top-left">
+      <button class="icon-button" id="menuButton" aria-label="Open menu">☰</button>
+      <div class="mobile-brand"><img src="/icon.svg" alt=""> CATES AI</div>
+      <div>
+        <div class="top-title">AI Assistant</div>
+        <div class="top-subtitle">Your intelligent workspace</div>
+      </div>
+    </div>
+    <div class="top-right">
+      <div class="assistant-status"><span class="status-dot"></span> AI services</div>
+      <button class="account-button" id="accountButton">Sign in</button>
+      <button class="icon-button" id="topNewChat" title="New conversation">＋</button>
+      <button class="icon-button" id="topTheme" title="Toggle appearance">◐</button>
+    </div>
+  </header>
+
+  <section class="content" id="content">
+    <div class="welcome" id="welcome">
+      <img class="welcome-logo" src="/icon.svg" alt="CATES AI">
+      <h1>What can I help you <span class="gradient">achieve?</span></h1>
+      <p>Your intelligent partner for discovering opportunities, growing businesses, learning new skills, conducting research and making better decisions.</p>
+
+      <div class="suggestions">
+        <button class="suggestion" data-prompt="Help me find suitable career opportunities and prepare a professional application.">
+          <strong>✦ Career & opportunities</strong>
+          <span>Explore jobs, improve your CV and prepare for interviews.</span>
+        </button>
+        <button class="suggestion" data-prompt="Help me develop a practical business idea and business plan.">
+          <strong>◈ Business & entrepreneurship</strong>
+          <span>Build business plans, marketing strategies and ideas.</span>
+        </button>
+        <button class="suggestion" data-prompt="Explain a difficult topic step by step and give me practical examples.">
+          <strong>⌘ Learning & research</strong>
+          <span>Understand concepts, study and organise research.</span>
+        </button>
+        <button class="suggestion" data-prompt="Help me organise my goals and create a practical productivity plan.">
+          <strong>✧ Productivity & planning</strong>
+          <span>Plan projects, organise tasks and solve problems.</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="messages" id="messages"></div>
+  </section>
+
+  <section class="composer-area">
+    <div class="composer-inner">
+      <div class="composer">
+        <textarea id="message" rows="1" maxlength="4000" placeholder="Message CATES AI..."></textarea>
+        <div class="composer-bottom">
+          <div class="composer-tools">
+            <button class="tool" id="attachButton">＋ Attach</button>
+            <button class="tool" id="voiceButton">🎙 Voice</button>
+            <button class="tool" id="searchButton">⌕ Search</button>
+            <button class="tool" id="imageButton">▧ Image</button>
+          </div>
+          <button class="send-button" id="send">Send ↑</button>
+        </div>
+      </div>
+      <div class="status-line" id="status" role="status"></div>
+      <div class="composer-hint">CATES AI can make mistakes. Verify important information.</div>
+    </div>
+  </section>
+
+  <div class="feedback-area hidden" id="feedbackArea">
+    <textarea id="feedbackMessage" maxlength="2000" placeholder="Share feedback or suggestions..."></textarea>
+    <button class="primary-button" id="submitFeedback">Submit feedback</button>
+    <div class="status-line" id="feedbackStatus"></div>
+  </div>
+
+  <footer class="footer">
+    Created and developed by John Phiri ·
+    <a href="/about">About</a>
+    <a href="/privacy">Privacy</a>
+    <a href="/terms">Terms</a>
+    <a href="/contact">Contact</a>
+  </footer>
+</main>
+</div>
+
+<!-- ACCOUNT / AUTHENTICATION -->
+<div class="overlay" id="accountModal">
   <section class="modal" style="max-width:460px">
     <header class="modal-header">
       <h2 id="authHeading">Your CATES AI account</h2>
@@ -1217,6 +1349,24 @@ let routeLayer = null;
 let originMarker = null;
 let destinationMarker = null;
 
+function setStatus(text) {
+  statusText.textContent = text || "";
+}
+
+function getOrCreateId(key) {
+  let id = localStorage.getItem(key);
+
+  if (!id || !/^[0-9a-f-]{36}$/i.test(id)) {
+    id = crypto.randomUUID();
+    localStorage.setItem(key, id);
+  }
+
+  return id;
+}
+
+const sessionId = getOrCreateId("cates_session_id");
+let conversationId = getOrCreateId("cates_conversation_id");
+
 // ==================================================
 // ACCOUNT SESSION / AUTH UI
 // ==================================================
@@ -1349,6 +1499,9 @@ $("authLogout").addEventListener("click", async () => {
     button.disabled = false;
   }
 });
+
+refreshAccount().finally(() => {
+  loadHistory();
 });
 
 // ==================================================
@@ -2246,6 +2399,7 @@ async function redesignUploadedImage() {
 
   setStatus("Your new image variation is ready.");
 }
+
 $("understandFile").addEventListener("click", async () => {
   try {
     await understandWorkspaceFile();
@@ -2442,7 +2596,6 @@ function clearMapRoute() {
   if (catesMap) catesMap.setView([-13.6333, 28.0], 5);
 }
 
-$("navMaps").addEventListener("click", () => openModal("mapModal"));
 $("findRoute").addEventListener("click", calculateRoute);
 $("clearRoute").addEventListener("click", clearMapRoute);
 
@@ -2546,6 +2699,7 @@ async function toggleRecording() {
     setStatus("Microphone access failed: " + error.message);
   }
 }
+
 // ==================================================
 // TEXT TO SPEECH
 // ==================================================
@@ -2652,7 +2806,6 @@ input.addEventListener("keydown", event => {
 
 $("send").addEventListener("click", sendMessage);
 $("searchButton").addEventListener("click", searchWeb);
-$("imageButton").addEventListener("click", () => openModal("imageModal"));
 $("voiceButton").addEventListener("click", toggleRecording);
 $("submitFeedback").addEventListener("click", submitFeedback);
 
@@ -2677,7 +2830,6 @@ if ("serviceWorker" in navigator) {
 // START
 // ==================================================
 
-loadHistory();
 </script>
 </body>
 </html>`;
@@ -2845,6 +2997,7 @@ async function handleApi(request, env, url) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !password || password.length > 128) {
       return jsonError("Enter your email address and a valid password.");
     }
+
     const account = await env.DB.prepare(`
       SELECT id, user_id, full_name, email, password_hash, password_salt, account_type, country
       FROM cates_auth_v2_accounts WHERE email = ? COLLATE NOCASE LIMIT 1
@@ -3143,6 +3296,7 @@ async function handleApi(request, env, url) {
     ) {
       return jsonError("Upload a valid PNG, JPEG or WebP image under 8 MB.");
     }
+
     const prompt = cleanText(body.instruction, 2000) ||
       "Describe this image accurately.";
 
@@ -3443,6 +3597,7 @@ async function handleApi(request, env, url) {
 // ============================================================
 // MAIN WORKER
 // ============================================================
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
