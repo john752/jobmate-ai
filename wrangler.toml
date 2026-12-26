@@ -30,5 +30,4 @@ persist = true
 
 [observability.issues]
 enabled = true
-
 [vars]
