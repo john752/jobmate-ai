@@ -1,30 +1,3 @@
-// ============================================================
-// CATES AI — COMPLETE CLOUDFLARE WORKER
-// Created and maintained by John Phiri
-//
-// Complete replacement version.
-// Redesigned responsive interface + existing AI backend.
-//
-// PRESERVED:
-// - Cloudflare Workers AI chat
-// - D1 conversation history
-// - Brave web search
-// - AI image generation
-// - Image understanding and redesign
-// - PDF, DOCX and TXT workspace
-// - Voice transcription and text-to-speech
-// - Interactive maps and driving routes
-// - Feedback
-// - SEO pages, sitemap, robots and PWA
-//
-// IMPORTANT:
-// - Existing D1 database is preserved.
-// - No existing tables are dropped.
-// - Existing cates_auth_accounts and cates_auth_sessions are left untouched.
-// - Authentication uses isolated v2 tables to avoid schema collisions.
-// - No destructive database migrations.
-// ============================================================
-
 const CHAT_MODEL = "@cf/zai-org/glm-4.7-flash";
 const IMAGE_MODEL = "@cf/black-forest-labs/flux-1-schnell";
 const VISION_MODEL = "@cf/meta/llama-3.2-11b-vision-instruct";
