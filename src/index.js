@@ -445,7 +445,9 @@ async function hashValue(value) {
 
 const AUTH_COOKIE = "cates_session";
 const AUTH_SESSION_DAYS = 30;
-const PBKDF2_ITERATIONS = 310000;
+// Cloudflare Workers Web Crypto currently rejects PBKDF2 iteration
+// counts above 100,000. Registration and login must use the same value.
+const PBKDF2_ITERATIONS = 100000;
 
 function bytesToBase64Url(bytes) {
   let binary = "";
