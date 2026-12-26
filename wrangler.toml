@@ -9,7 +9,7 @@ binding = "AI"
 binding = "DB"
 database_name = "jobmate-database"
 database_id = "ac459315-e3b1-4b9a-bc15-1814d46dc032"
-wrangler.toml
+
 [observability]
 enabled = false
 head_sampling_rate = 1
