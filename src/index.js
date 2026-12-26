@@ -567,7 +567,9 @@ const RATE_LIMITS = {
   "/api/speak": 20,
   "/api/search": 20,
   "/api/feedback": 5,
-  "/api/history": 60
+  "/api/history": 60,
+  "/api/conversations": 60,
+  "/api/conversation": 30
 };
 
 async function enforceRateLimit(request, env, path) {
@@ -824,7 +826,18 @@ a {color:var(--teal)}
   width:100%;
 }
 .nav-icon {width:19px;text-align:center;font-size:15px}
+.conversation-search {
+  width:calc(100% - 4px); margin:0 2px 8px; padding:9px 10px;
+  border:1px solid var(--border); border-radius:9px; background:var(--panel);
+  color:var(--text); font:inherit; font-size:11px; outline:none;
+}
+.conversation-search:focus {border-color:var(--accent)}
 .history-list {overflow:auto;flex:1;min-height:70px}
+.history-entry {display:flex;align-items:center;gap:2px;width:100%;}
+.history-entry .history-item {flex:1;min-width:0}
+.history-actions {display:flex;gap:2px;opacity:.65}
+.history-action {border:0;background:transparent;color:var(--muted);padding:6px;border-radius:6px;cursor:pointer;font-size:12px}
+.history-action:hover {background:var(--panel2);color:var(--text)}
 .history-item {
   display:flex;
   align-items:center;
@@ -1099,6 +1112,7 @@ a {color:var(--teal)}
   <button class="nav-button" id="navSearch"><span class="nav-icon">⌕</span> Web search</button>
 
   <div class="sidebar-label">Recent conversations</div>
+  <input id="conversationSearch" class="conversation-search" type="search" placeholder="Search conversations..." aria-label="Search conversations">
   <div class="history-list" id="historyList"></div>
 
   <div class="sidebar-bottom">
@@ -1616,32 +1630,83 @@ function saveLocalConversation(id, title) {
   renderConversationList();
 }
 
-function renderConversationList() {
-  const list = $("historyList");
-  list.innerHTML = "";
-
-  for (const item of getLocalConversations()) {
-    const button = document.createElement("button");
-    button.className = "history-item";
-    button.type = "button";
-
-    const icon = document.createElement("span");
-    icon.textContent = "◷";
-
-    const title = document.createElement("span");
-    title.textContent = item.title;
-
-    button.append(icon, title);
-    button.addEventListener("click", () => {
-      conversationId = item.id;
-      localStorage.setItem("cates_conversation_id", conversationId);
-      closeSidebar();
-      loadHistory();
+async function manageConversation(action, item) {
+  if (action === "delete" && !window.confirm("Delete this conversation and all its messages? This cannot be undone.")) return;
+  let title = item.title;
+  if (action === "rename") {
+    title = window.prompt("Rename conversation", item.title || "New conversation");
+    if (title === null) return;
+    title = title.trim();
+    if (!title) { setStatus("A conversation title cannot be empty."); return; }
+  }
+  try {
+    const response = await fetch("/api/conversation", {
+      method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action, conversationId: item.id, sessionId, title })
     });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Conversation update failed.");
+    if (action === "delete") {
+      const remaining = getLocalConversations().filter(x => x.id !== item.id);
+      localStorage.setItem(getConversationStorageKey(), JSON.stringify(remaining));
+      if (conversationId === item.id) startNewChat();
+    } else {
+      const items = getLocalConversations().map(x => x.id === item.id ? {...x, title} : x);
+      localStorage.setItem(getConversationStorageKey(), JSON.stringify(items));
+    }
+    await renderConversationList();
+    setStatus(action === "delete" ? "Conversation deleted." : "Conversation renamed.");
+  } catch (error) { setStatus(error.message || "Could not update conversation."); }
+}
 
-    list.appendChild(button);
+async function renderConversationList() {
+  const list = $("historyList");
+  if (!list) return;
+  list.innerHTML = "";
+  const q = $("conversationSearch") ? $("conversationSearch").value.trim() : "";
+  try {
+    const response = await fetch("/api/conversations?sessionId=" + encodeURIComponent(sessionId) + (q ? "&q=" + encodeURIComponent(q) : ""), {cache:"no-store", credentials:"same-origin"});
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "History unavailable");
+    const items = Array.isArray(data.conversations) ? data.conversations : [];
+    const shortcuts = getLocalConversations();
+    const merged = items.map(item => ({...item, title:item.title || "New conversation"}));
+    for (const local of shortcuts) if (!merged.some(x => x.id === local.id) && !q) merged.push(local);
+    merged.sort((a,b) => String(b.updated_at || b.updated || "").localeCompare(String(a.updated_at || a.updated || "")));
+    for (const item of merged.slice(0,100)) {
+      const entry = document.createElement("div"); entry.className = "history-entry";
+      const button = document.createElement("button"); button.className = "history-item"; button.type = "button";
+      const icon = document.createElement("span"); icon.textContent = "◷";
+      const title = document.createElement("span"); title.textContent = item.title;
+      button.append(icon,title);
+      button.addEventListener("click", () => {
+        conversationId = item.id;
+        localStorage.setItem("cates_conversation_id", conversationId);
+        closeSidebar(); loadHistory();
+      });
+      const actions = document.createElement("div"); actions.className = "history-actions";
+      const rename = document.createElement("button"); rename.className = "history-action"; rename.type="button"; rename.title="Rename"; rename.textContent="✎";
+      rename.addEventListener("click", e => {e.stopPropagation(); manageConversation("rename",item);});
+      const del = document.createElement("button"); del.className = "history-action"; del.type="button"; del.title="Delete"; del.textContent="×";
+      del.addEventListener("click", e => {e.stopPropagation(); manageConversation("delete",item);});
+      actions.append(rename,del); entry.append(button,actions); list.append(entry);
+    }
+    if (!merged.length) { const empty=document.createElement("div"); empty.className="history-item"; empty.textContent=q?"No matching conversations":"No conversations yet"; list.append(empty); }
+  } catch (error) {
+    console.warn("Conversation list unavailable:", error);
+    for (const item of getLocalConversations()) {
+      const button=document.createElement("button"); button.className="history-item"; button.textContent=item.title;
+      button.addEventListener("click",()=>{conversationId=item.id;localStorage.setItem("cates_conversation_id",conversationId);closeSidebar();loadHistory();}); list.append(button);
+    }
   }
 }
+
+let conversationSearchTimer = null;
+if ($("conversationSearch")) $("conversationSearch").addEventListener("input", () => {
+  clearTimeout(conversationSearchTimer);
+  conversationSearchTimer = setTimeout(renderConversationList, 250);
+});
 
 renderConversationList();
 
@@ -2907,6 +2972,8 @@ async function handleApi(request, env, url) {
     "/api/auth/login": "POST",
     "/api/auth/logout": "POST",
     "/api/history": "GET",
+    "/api/conversations": "GET",
+    "/api/conversation": "POST",
     "/api/search": "GET",
     "/api/chat": "POST",
     "/api/feedback": "POST",
@@ -3030,6 +3097,65 @@ async function handleApi(request, env, url) {
       await env.DB.prepare(`DELETE FROM cates_auth_v2_sessions WHERE token_hash = ?`).bind(tokenHash).run();
     }
     return json({ success: true }, 200, { "Set-Cookie": authCookie("", 0) });
+  }
+
+  // ----------------------------------------------------------
+  // CONVERSATION MANAGEMENT
+  // ----------------------------------------------------------
+
+  if (path === "/api/conversations") {
+    const guestSessionId = url.searchParams.get("sessionId");
+    const authenticated = await getAuthenticatedAccount(request, env.DB);
+    const ownerId = authenticated ? authenticated.user_id : guestSessionId;
+    if (!validId(ownerId)) return jsonError("Invalid session.");
+    const query = cleanText(url.searchParams.get("q") || "", 120).toLowerCase();
+    let result;
+    if (query) {
+      result = await env.DB.prepare(`
+        SELECT DISTINCT c.id, c.title, c.created_at, c.updated_at
+        FROM cates_conversations c
+        LEFT JOIN cates_messages m ON m.conversation_id = c.id
+        WHERE c.user_id = ? AND (
+          LOWER(COALESCE(c.title, '')) LIKE ? OR LOWER(COALESCE(m.content, '')) LIKE ?
+        )
+        ORDER BY c.updated_at DESC LIMIT 100
+      `).bind(ownerId, "%" + query + "%", "%" + query + "%").all();
+    } else {
+      result = await env.DB.prepare(`
+        SELECT id, title, created_at, updated_at
+        FROM cates_conversations WHERE user_id = ?
+        ORDER BY updated_at DESC LIMIT 100
+      `).bind(ownerId).all();
+    }
+    return json({ conversations: result.results || [] });
+  }
+
+  if (path === "/api/conversation") {
+    const body = await readJson(request, 3000);
+    const authenticated = await getAuthenticatedAccount(request, env.DB);
+    const ownerId = authenticated ? authenticated.user_id : body.sessionId;
+    const id = body.conversationId;
+    if (!validId(ownerId) || !validId(id)) return jsonError("Invalid session or conversation ID.");
+    const owned = await env.DB.prepare(`
+      SELECT id FROM cates_conversations WHERE id = ? AND user_id = ?
+    `).bind(id, ownerId).first();
+    if (!owned) return jsonError("Conversation not found.", 404);
+
+    if (body.action === "rename") {
+      const title = cleanText(body.title, 80);
+      if (title.length < 1) return jsonError("Enter a conversation title.");
+      await env.DB.prepare(`UPDATE cates_conversations SET title = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND user_id = ?`)
+        .bind(title, id, ownerId).run();
+      return json({ success: true, title });
+    }
+    if (body.action === "delete") {
+      await env.DB.batch([
+        env.DB.prepare(`DELETE FROM cates_messages WHERE conversation_id = ?`).bind(id),
+        env.DB.prepare(`DELETE FROM cates_conversations WHERE id = ? AND user_id = ?`).bind(id, ownerId)
+      ]);
+      return json({ success: true, deleted: true, conversationId: id });
+    }
+    return jsonError("Unsupported conversation action.");
   }
 
   // ----------------------------------------------------------
