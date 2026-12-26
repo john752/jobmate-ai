@@ -9,3 +9,29 @@ binding = "AI"
 binding = "DB"
 database_name = "jobmate-database"
 database_id = "ac459315-e3b1-4b9a-bc15-1814d46dc032"
+wrangler.jsonc
+wrangler.toml
+
+
+# ...
+[observability]
+enabled = false
+head_sampling_rate = 1
+redact_query_string = false
+
+[observability.logs]
+enabled = true
+head_sampling_rate = 1
+invocation_logs = true
+destinations = [ "honeycomb-logs" ]
+persist = true
+
+[observability.traces]
+enabled = true
+head_sampling_rate = 1
+destinations = [ "honeycomb-traces" ]
+persist = true
+
+[observability.issues]
+enabled = true
+# ...
